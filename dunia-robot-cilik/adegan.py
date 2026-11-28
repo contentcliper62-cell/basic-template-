@@ -16,6 +16,7 @@ from config import ROOT, WORK, OUT, script
 import audiolib as A
 import motion as M
 import flyer as F
+import alam as AL
 
 W, H, FPS = 1920, 1080, 24
 
@@ -254,6 +255,14 @@ class Scene:
         if sc.get("grade") == "dusk":
             a = np.asarray(self.big).astype(np.float32) * np.array([0.95, 0.78, 0.72]) * 0.78
             self.big = Image.fromarray(a.clip(0, 255).astype(np.uint8))
+        self.big_terang = None
+        self.pulih = next((l for l in self.lines if "pulih" in l["o"].get("fx", [])), None)
+        if sc.get("grade") == "redup":  # hutan meredup (biru gelap); dengan fx "pulih" berubah terang lagi
+            if self.pulih: self.big_terang = self.big
+            a = np.asarray(self.big).astype(np.float32); g = a.mean(axis=2, keepdims=True)
+            a = (a * 0.55 + g * 0.45) * np.array([0.42, 0.5, 0.75])
+            self.big = Image.fromarray(a.clip(0, 255).astype(np.uint8))
+        if sc.get("batu"): self.x0["batu"] = sc["batu"]["x"]
 
     FLY0 = dict(dx=0.0, dy=0.0, ang=0.0, s=1.0, eng=0.0, wob=0.0, build=1.0, bob=0.0)
 
@@ -285,6 +294,19 @@ class Scene:
         for n in self.fl.get("riders", []):
             out[n] = (cxw + (F.SEATS[n] - F.CW / 2) * sc_, cyw + (F.SEAT_FEET - F.ROBOT_H * 0.75 - F.CH / 2) * sc_)
         return out
+
+    def kf(self, t, key, field, default):
+        """nilai yang berubah per dialog, mis. batu=dict(tutup=0.5, dur=3)"""
+        cur = (self.sc.get(key) or {}).get(field, default)
+        for l in self.lines:
+            f = l["o"].get(key)
+            if not f or field not in f or t < l["start"]: continue
+            prev = cur; u = ease((t - l["start"]) / f.get("dur", 1.5)); cur = prev + (f[field] - prev) * u
+        return cur
+
+    def terang(self, t):
+        if self.big_terang is None: return 0.0 if self.sc.get("grade") == "redup" else 1.0
+        return ease((t - self.pulih["start"] - 0.3) / 4.0)
 
     def line_at(self, t):
         cur = None
@@ -356,6 +378,9 @@ class Scene:
             fr = big.resize((W, H), Image.BILINEAR, box=box)
         else:
             fr = self.big.resize((W, H), Image.BILINEAR, box=box)
+            if self.big_terang is not None:
+                m = self.terang(t)
+                if m > 0.01: fr = Image.blend(fr, self.big_terang.resize((W, H), Image.BILINEAR, box=box), m)
         S = lambda wx, wy: ((wx - cx) * z + W / 2, (wy - cy) * z + H / 2)
         al = self.line_at(t); spk = E.SPK.get(al["sp"]) if al else None
         fx = set(f for l in self.lines if t >= l["start"] for f in l["o"].get("fx", []))
@@ -373,10 +398,31 @@ class Scene:
                 d = ImageDraw.Draw(fr, "RGBA")
                 bx, by = S(W / 2, FLOOR - 40)
                 d.polygon([(bx - 40 * z, by), (bx + 40 * z, by), (hx + 330 * z, hy + 190 * z), (hx - 330 * z, hy + 190 * z)], fill=(120, 220, 255, int(35 * ha)))
-                hg = scaled(hologram(t, random.random() < 0.08), z)
+                hg = scaled(AL.holo_hutan(t) if self.sc.get("hologram") == "hutan" else hologram(t, random.random() < 0.08), z)
                 hg = with_alpha(hg, ha * (0.9 + 0.1 * math.sin(t * 9)))
                 fr.paste(hg, (int(hx - hg.width / 2), int(hy - hg.height / 2)), hg)
         # efek latar
+        m_ = self.terang(t)
+        if self.sc.get("sungai") is not None:
+            AL.sungai(fr, t, S, z, max(self.sc["sungai"], m_ if self.pulih else 0))
+        if self.sc.get("tanaman"):
+            tx_, ty_ = self.sc["tanaman"]; AL.tanaman(fr, S, z, tx_, ty_, self.kf(t, "tanaman_segar", "v", 0.0) if not self.pulih else m_)
+        if self.sc.get("bunga"):
+            AL.bunga(fr, t, S, z, None if self.sc["bunga"] == "mekar" else (self.pulih["start"] + 1.0 if self.pulih else 1e9))
+        if self.sc.get("batu"):
+            b_ = self.sc["batu"]
+            AL.batu_energi(fr, t, S, z, b_["x"], b_["y"], self.kf(t, "batu", "tutup", b_.get("tutup", 0.0)), self.kf(t, "batu", "terang", b_.get("terang", 0.0)))
+            if self.pulih: AL.gelombang(fr, t, S, z, b_["x"], b_["y"] - 80, t - self.pulih["start"] - 0.3)
+            for l in self.lines:
+                if "daun" in l["o"].get("fx", []) and l["start"] <= t <= l["end"] + 1.0:
+                    AL.daun(fr, t, S, z, b_["x"], b_["y"] - 140, t - l["start"])
+        hw = next((l for l in self.lines if "hewan" in l["o"].get("fx", [])), None)
+        if self.sc.get("hewan") or hw:
+            AL.hewan(fr, t, S, z, 0.0 if self.sc.get("hewan") else hw["start"])
+        if al and "alert" in al["o"].get("fx", []):
+            pa = AL.panel_peringatan(self.sc.get("alert_text", "SINYAL DARURAT!")); u_ = ease_back((t - al["start"]) / 0.4)
+            fr = Image.blend(fr, Image.new("RGB", (W, H), (255, 0, 0)), 0.12 * (0.5 + 0.5 * math.sin(t * 10)))
+            fr.paste(pa, ((W - pa.width) // 2, int(40 - (1 - u_) * 260)), pa)
         if "awan" in self.sc.get("efek", []):
             self.clouds(fr, t, S, z, back=True)
         if self.sc.get("blueprint"):
@@ -619,6 +665,13 @@ class Scene:
                             over.append((st_, hx + 95 * z * math.cos(a2) - st_.width / 2, hy + 10 + 28 * z * math.sin(a2) - st_.height / 2))
                     if act == "tawa" and u < end:
                         m = scaled(prop("haha"), z * 0.7); over.append((with_alpha(m, 1 - (u % 1.2) / 1.2), hx - m.width / 2, hy - 60 * z - (u % 1.2) * 50))
+                    if act == "scan" and u < end + 0.4:
+                        sc_ = scaled(prop("scanner"), z * 0.55 * ease_back(u / 0.4))
+                        over.append((sc_, hx + 80 * z - sc_.width / 2, hy + 90 * z - sc_.height / 2))
+                        over.append(("beam", [(hx + 80 * z, hy + 60 * z), (hx + 520 * z, hy - 80 * z + 60 * math.sin(t * 3) * z), (hx + 560 * z, hy + 180 * z)], None))
+                    if act == "pikir" and u < end + 0.3:
+                        q_ = scaled(prop("quest"), z * 0.6 * ease_back(u / 0.4))
+                        over.append((q_, hx + 40 * z - q_.width / 2, hy - 90 * z - q_.height / 2 + 6 * math.sin(t * 4)))
                     if act in ("kagum",) and u < end + 0.3:
                         for j in range(5):
                             g = E.glow_dot(5, (255, 240, 150)); a2 = t * 3 + j * 1.25

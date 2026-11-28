@@ -113,6 +113,10 @@ COMIC = {  # sfx -> [(kata, detik setelah bunyi mulai, warna)]
     "sedih": [("YAAAH...", 0.2, (150, 170, 230))],
     "cek": [("BERES!", 0.0, (110, 230, 140))],
     "dadah": [("DADAAAH!", 0.2, (255, 140, 210))],
+    # Episode 3
+    "hum": [("NGUUUNG~", 0.3, (140, 230, 255))],
+    "pulih": [("WUUUSHHH!", 0.3, (140, 230, 255)), ("CRIIING!", 1.4, (255, 230, 90))],
+    "mekar": [("POP! POP!", 0.2, (255, 140, 200))],
     # Episode 1
     "alarm": [("NGIUNG!", 0.0, (255, 90, 90)), ("NGIUNG!", 0.85, (255, 90, 90))],
     "beepfast": [("BIP BIP BIP!", 0.3, (110, 255, 140))],

@@ -156,3 +156,20 @@ def ambient(kind, dur):
         fade = np.minimum(1, np.arange(n) / SR) * np.minimum(1, (n - np.arange(n)) / SR)
         return h * fade
     return _amb_old(kind, dur)
+
+
+# ---- Episode 3 (hutan ajaib)
+_t3 = np.arange(int(2.4 * SR)) / SR
+SFX["hum"] = 0.22 * (np.sin(2 * np.pi * 220 * _t3) + 0.6 * np.sin(2 * np.pi * 330 * _t3)) * (0.6 + 0.4 * np.sin(2 * np.pi * 3 * _t3)) * np.minimum(1, _t3 / 0.4) * np.minimum(1, (2.4 - _t3) / 0.5)
+SFX["pulih"] = np.concatenate([sweep(200, 1200, 1.2, 0.25, 0.05), chime([72, 76, 79, 84, 88, 91, 96], 0.12, 0.3)])
+SFX["mekar"] = chime([84, 88, 91, 96, 100], 0.15, 0.2)
+_amb_old3 = ambient
+
+
+def ambient(kind, dur):
+    if kind == "sepi":  # hutan redup: angin pelan, tanpa kicau burung
+        n = int(dur * SR); x = np.convolve(rng.standard_normal(n), np.ones(200) / 200, mode="same") * 14
+        mod = 0.6 + 0.4 * np.sin(2 * np.pi * 0.15 * np.arange(n) / SR)
+        fade = np.minimum(1, np.arange(n) / SR) * np.minimum(1, (n - np.arange(n)) / SR)
+        return 0.05 * x * mod * fade
+    return _amb_old3(kind, dur)
