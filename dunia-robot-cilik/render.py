@@ -5,6 +5,8 @@ from PIL import Image, ImageDraw, ImageChops
 from engine import *
 from engine import _cache
 from config import SCENES, WORK, EPDIR
+from collections import OrderedDict
+import motion as M
 
 SDEF = {s["id"]: s for s in SCENES}
 SUBS = True
@@ -105,7 +107,50 @@ def paste(fr, im, x, y):
     fr.paste(im, (int(x), int(y)), im)
 
 
-def draw_char(fr, name, cx, feet, h, bright=1.0, halo_a=0.0, alpha_scale=1.0):
+_ROT = OrderedDict()
+
+
+def sprite_rot(name, h, bright, ang, sq):
+    key = (name, int(h / 6) * 6, round(bright, 1), round(ang), round(sq, 2))
+    if key in _ROT:
+        _ROT.move_to_end(key); return _ROT[key]
+    sp = sprite(name, key[1], bright)
+    if key[4]:
+        sp = sp.resize((max(4, int(sp.width * (1 - key[4] * 0.6))), max(4, int(sp.height * (1 + key[4])))), Image.BILINEAR)
+    if key[3]:
+        sp = sp.rotate(key[3], resample=Image.BICUBIC, expand=True)
+    _ROT[key] = sp
+    if len(_ROT) > 220: _ROT.popitem(last=False)
+    return sp
+
+
+def first_lines():
+    seen = {}; k = 0
+    for sc in SCENES:
+        for sp, text, o in sc["lines"]:
+            k += 1; n = SPK.get(sp)
+            if n and n not in seen: seen[n] = f"l{k:03d}"
+    return set(seen.values())
+
+
+FIRST = first_lines()
+SFX_OFF = {"splash": 0.75, "bonk": -0.05, "ding": -0.1, "alarm": -0.2, "powerdown": 0.2}
+_COMICS = {}
+
+
+def comics(sid, tl):
+    if sid not in _COMICS:
+        ev = []
+        for l in tl["lines"]:
+            fx = l["opts"].get("sfx")
+            if not fx or fx not in M.COMIC: continue
+            at = l["start"] + (l["dur"] * 0.45 if fx == "powerup" else SFX_OFF.get(fx, -0.15))
+            for w, off, c in M.COMIC[fx]: ev.append((at + off, w, c, SPK.get(l["sp"])))
+        _COMICS[sid] = ev
+    return _COMICS[sid]
+
+
+def draw_char(fr, name, cx, feet, h, bright=1.0, halo_a=0.0, alpha_scale=1.0, ang=0.0, sq=0.0):
     if alpha_scale <= 0.02 or h < 8: return
     if halo_a > 0.05:
         hl = halo(name, h)
@@ -116,8 +161,8 @@ def draw_char(fr, name, cx, feet, h, bright=1.0, halo_a=0.0, alpha_scale=1.0):
                 r, g, b, a = hl.split(); a = a.point(lambda v: int(v * q)); _cache[key] = Image.merge("RGBA", (r, g, b, a))
             hq = _cache[key]
             paste(fr, hq, cx - hq.width / 2, feet - h - 60)
-    sp = sprite(name, h, bright)
-    paste(fr, sp, cx - sp.width / 2, feet - sp.height)
+    sp = sprite_rot(name, h, bright, ang, sq) if (abs(ang) >= 0.5 or sq >= 0.005) else sprite(name, h, bright)
+    paste(fr, sp, cx - sp.width / 2, feet - sp.height + (sp.height - h * (1 + sq)) * 0.5)
 
 
 def particles(fr, seed, n, t, region, col, kind="twinkle", speed=0.0):
@@ -228,8 +273,13 @@ def render_frame(sid, tl, t, idx):
             if u < 1:
                 x -= (1 - ease(u)) * 0.75 * W
                 y -= abs(math.sin(t * 9)) * 25
+        ang = 1.6 * math.sin(2 * math.pi * 0.35 * t + k * 1.9); sq = 0.0
+        spk_now = SPK.get(act_line["sp"]) if act_line else None
+        if spk_now and spk_now != name:
+            tx_ = (pos[ORDER.index(spk_now)] if spk_now in ORDER else (pipo_x or 0.5)) * W
+            ang += -3.5 * math.copysign(1, tx_ - x)
         if act_line and SPK.get(act_line["sp"]) == name:
-            e = env_at(act_line, t); y -= 22 * e; h *= 1 + 0.04 * e
+            e = env_at(act_line, t); y -= 22 * e; h *= 1 + 0.02 * e; sq = 0.05 * e; ang += 2.5 * math.sin(t * 9) * e
         # specific acts
         if name == "tiko" and sid == "s05":
             ls = L(tl, "splash"); lw = LID(tl, "l024")
@@ -257,7 +307,7 @@ def render_frame(sid, tl, t, idx):
                 y -= max(0, math.sin(2 * math.pi * 2 * t + k * math.pi / 2)) * 30
         if act_line and act_line["act"] == "cheer" or (sid == "s11" and act_line and act_line["act"] in ("cheer", "outro")):
             y -= abs(math.sin(2 * math.pi * 1.5 * t + k)) * 40
-        draws.append((h, name, x + jx, FLOOR + y, h))
+        draws.append((h, name, x + jx, FLOOR + y, h, ang, sq))
     # pipo
     if pipo_x is not None:
         show = True; ph = 0.27 * H * (0.8 if sid == "s11" else 1); px = pipo_x * W; py = 0.0; mood = "pipo"
@@ -274,12 +324,15 @@ def render_frame(sid, tl, t, idx):
             py -= abs(math.sin(t * 9)) * 35
         if act_line and act_line["act"] in ("cheer", "outro"):
             py -= abs(math.sin(2 * math.pi * 1.5 * t + 3)) * 35
-        if show: draws.append((ph, mood, px, FLOOR + py, ph))
+        pang = 2.5 * math.sin(t * 2.2)
+        if act_line and act_line["sp"] == "P": pang += 3 * math.sin(t * 9) * env_at(act_line, t)
+        if show: draws.append((ph, mood, px, FLOOR + py, ph, pang, 0.0))
     # far-away bimo drawn first
     draws.sort(key=lambda d: d[0])
-    for _, name, x, feet, h in draws:
+    for _, name, x, feet, h, ang, sq in draws:
         ha = halo_a if name in ORDER else (0.6 if sid in ("s07", "s08") else 0)
-        draw_char(fr, name, x, feet, h, cbright if name in ORDER or True else 1, ha)
+        draw_char(fr, name, x, feet, h, cbright, ha, ang=ang, sq=sq)
+    heads = {name.replace("_shy", ""): (x, feet - h) for _, name, x, feet, h, *_ in draws}
 
     # crystal held by pipo
     if pipo_x is not None and (sid == "s08" or (sid == "s07" and t > L(tl, "pipo_in")["start"] + 0.6)):
@@ -384,21 +437,45 @@ def render_frame(sid, tl, t, idx):
                 bye = _cache.get("bye") or _cache.setdefault("bye", text_img("Sampai jumpa di episode berikutnya!", 64, fill=(255, 220, 90)))
                 paste(fr, bye, (W - bye.width) / 2, H - bye.height - 50)
 
-    # ---------- subtitle
+    # ---------- garis kecepatan
+    if sid == "s06":
+        lb = L(tl, "bonk"); u = t - lb["start"]
+        if 0 <= u < 0.45: M.speed_radial(fr, 0.47 * W, FLOOR - 0.17 * H - 0.31 * H + 40, u / 0.45, col=(255, 230, 120))
+        lr = L(tl, "rush"); g0 = lr["start"] + lr["dur"] * 0.45
+        if g0 < t < g0 + 0.9 and "bimo" in heads:
+            hx, hy = heads["bimo"]; M.speed_streaks(fr, hx, hy + 60, hy + 300, t)
+    if sid == "s05":
+        ls = L(tl, "splash"); u = t - ls["start"] - 0.75
+        if 0 <= u < 0.45: M.speed_radial(fr, pos[2] * W + 200, FLOOR - 120, u / 0.45, col=(160, 220, 255))
+    if sid == "s07":
+        lp = L(tl, "pipo_in"); u = t - lp["start"] - 0.2
+        if 0 <= u < 0.5 and pipo_x: M.speed_radial(fr, pipo_x * W, FLOOR - 0.14 * H, u / 0.5, col=(255, 220, 120))
+    if sid == "s10":
+        l = L(tl, "lights_on"); u = t - (l["start"] + l["dur"] * 0.55)
+        if 0 <= u < 0.6: M.speed_radial(fr, W / 2, 0.35 * H, u / 0.6, n=34, col=(255, 250, 200))
+    # ---------- teks efek suara komik
+    for k2, (at, w, c, who) in enumerate(comics(sid, tl)):
+        u = t - at
+        if 0 <= u <= 1.1:
+            if who in heads: cxw, cyw = heads[who]; cxw += 230 * (1 if cxw < W * 0.7 else -1); cyw -= 30
+            else: cxw, cyw = W * (0.72 + 0.08 * (k2 % 3)), H * (0.2 + 0.06 * (k2 % 2))
+            M.draw_comic(fr, w, c, u, min(max(cxw, 260), W - 260), min(max(cyw, 140), H - 420), rot=-8 if k2 % 2 else 7)
+    # ---------- label nama & subtitle karaoke
+    if SUBS:
+        for l in tl["lines"]:
+            if l["lid"] in FIRST and SPK.get(l["sp"]):
+                M.lower_third(fr, SPK[l["sp"]], t - l["start"] + 0.1)
     if SUBS and act_line and not (sid == "s11" and act_line["act"] == "outro"):
         sh = bottom_shade(); paste(fr, sh, 0, H - sh.height)
-        st = subtitle_img(act_line["sp"], act_line["text"])
+        st = M.karaoke(act_line, t)
         paste(fr, st, (W - st.width) / 2, H - st.height - 26)
 
     fa = flash_amt(sid, tl, t)
     if fa > 0: fr = Image.blend(fr, Image.new("RGB", (W, H), (255, 255, 240)), fa)
     if shake:
         fr = ImageChops.offset(fr, int(random.uniform(-shake, shake)), int(random.uniform(-shake, shake)))
-    # fades
-    f = min(1, t / 0.4, (dur - t) / 0.4)
-    if sid == "s01": f = min(1, t / 0.8, (dur - t) / 0.4)
-    if f < 1: fr = Image.blend(Image.new("RGB", (W, H)), fr, max(0, f))
-    return fr
+    # transisi iris
+    return M.iris(fr, t, dur, col_seed=idx)
 
 
 def render_scene(args):
