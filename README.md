@@ -6,6 +6,8 @@ A starter Claude Code plugin. It includes one working example of each kind of pl
 | --- | --- | --- |
 | Slash command | `commands/summarize-changes.md` | `/starter-kit:summarize-changes [focus]` summarizes your uncommitted git changes. |
 | Skill | `skills/commit-messages/SKILL.md` | Claude writes commit messages in the Conventional Commits format whenever it commits. |
+| Skill | `skills/motion-prompts/SKILL.md` | Claude writes image-to-video prompts that move a character's arms, legs, body and head to fit each story scene. |
+| Slash command | `commands/motion-prompt.md` | `/starter-kit:motion-prompt <character and story>` turns a story into per-scene image and motion prompts. |
 | Hook | `hooks/hooks.json`, `hooks/scripts/block-dangerous.py` | Blocks destructive shell commands such as `rm -rf /`, `git reset --hard` and plain force pushes. |
 | Subagent | `agents/code-reviewer.md` | A `code-reviewer` agent that reviews recent changes for bugs, clarity and missing tests. |
 | MCP server | `.mcp.json`, `mcp/server.js` | Adds two tools, `current_time` and `word_count`, with no npm dependencies. |
