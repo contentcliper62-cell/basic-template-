@@ -127,3 +127,21 @@ SCENES = [
         ("S", "Dadaaaah!", dict(cam="wide", act={"all": "lompat"}, sfx="dadah", logo=True, hold=3.5)),
     ]),
 ]
+
+# YouTube Short (9:16) dengan hook: kendaraan berputar & Tiko pusing
+SHORT = dict(
+    hook=("KENDARAANNYA", "BERPUTAR-PUTAR?!"),
+    bridge=("Kok bisa begitu?", "Yuk, lihat dari awal!"),
+    cta=("Mereka berhasil terbang!", "Tonton episode lengkapnya!"),
+    caption="Episode 2: Penemuan Kendaraan Terbang",
+    segs=[
+        ("hook", "a06", 1, 1, -0.1, 0.6),     # Tiko: "Waduuuh! Kenapa aku jadi pusing?"
+        ("bridge", "a02", 5, 5, -0.1, 2.5),   # hologram rancangan, teks "Yuk, lihat dari awal!"
+        ("main", "a02", 5, 6, -0.2, 0.5),     # "Aku akan membuat ROBO FLYER X1!" + "Waaaah!"
+        ("main", "a04", 1, 2, -0.2, 0.3),     # TARAA! kendaraan selesai
+        ("main", "a05", 4, 6, -0.2, 0.4),     # Siap! -> terbang -> mulai berputar
+        ("main", "a06", 5, 6, -0.3, 0.5),     # Tiko pusing + semua tertawa
+        ("main", "a10", 1, 3, -0.2, 0.3),     # terbang berhasil di atas kota
+        ("cta", "a12", 6, 6, -0.2, 2.8),      # Dadaaah + logo + subscribe
+    ],
+)

@@ -230,6 +230,7 @@ def ease_back(x):
 class Scene:
     def __init__(self, sc):
         self.sc = sc; self.lines, self.dur = timeline(sc)
+        self.ui = True  # False untuk Short: tanpa subtitle, label nama, judul adegan, dan transisi
         self.cast = sc["cast"]; pos = sc.get("pos") or POS[len(self.cast)]
         self.fl = sc.get("flyer"); self.naik = bool(self.fl and self.fl.get("mode") == "naik")
         self.x0 = {n: pos[i] * W for i, n in enumerate(self.cast)}
@@ -660,7 +661,7 @@ class Scene:
                 M.draw_comic(fr, w, c, u, min(max(cxw, 260), W - 260), min(max(cyw, 140), H - 420), rot=-8 if k % 2 else 7)
         # label nama saat robot pertama kali bicara
         for l in self.lines:
-            if l["lid"] in FIRST:
+            if self.ui and l["lid"] in FIRST:
                 M.lower_third(fr, E.SPK[l["sp"]], t - l["start"] + 0.1)
         # kartu pesan dan logo penutup
         if al and al["o"].get("card"):
@@ -678,12 +679,12 @@ class Scene:
                 sl = _P.get("slogan") or _P.setdefault("slogan", E.text_img("Belajar, Bermain, dan Bertualang Bersama Robot Cilik!", 56, fill=(255, 255, 255)))
                 fr.paste(sl, ((W - sl.width) // 2, 300), sl)
         # subtitle karaoke
-        if al:
+        if al and self.ui:
             sh = E.bottom_shade(); fr.paste(sh, (0, H - sh.height), sh)
             st = M.karaoke(al, t)
             fr.paste(st, ((W - st.width) // 2, H - st.height - 26), st)
         # judul adegan di awal
-        if t < 2.6:
+        if t < 2.6 and self.ui:
             key = ("title", self.sc["id"])
             if key not in _P:
                 tt = E.text_img(self.sc["title"], 58, fill=(255, 255, 255), stroke=6)
@@ -692,7 +693,7 @@ class Scene:
             p = _P[key]; a = ease(t / 0.4) * (1 - ease((t - 2.1) / 0.5))
             fr.paste(with_alpha(p, a), (60, 50 - int((1 - a) * 30)), with_alpha(p, a))
         if self._flash: fr = Image.blend(fr, Image.new("RGB", (W, H), (255, 255, 255)), self._flash)
-        return M.iris(fr, t, self.dur, col_seed=int(self.sc["id"][-1]))
+        return M.iris(fr, t, self.dur, col_seed=int(self.sc["id"][-1])) if self.ui else fr
 
 
 # ------------------------------------------------------------------ audio

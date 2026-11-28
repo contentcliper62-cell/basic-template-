@@ -179,7 +179,7 @@ def lower_third(fr, name, u):
 
 # ------------------------------------------------------------------ 5. subtitle karaoke
 def _layout(sp, text, size=52, maxw=1500):
-    key = ("lay", sp, text)
+    key = ("lay", sp, text, size, maxw)
     if key in _C: return _C[key]
     f = E.font(size); dd = ImageDraw.Draw(Image.new("L", (1, 1)))
     words = text.split(); lines = [[]]; wcur = 0; sw = dd.textlength(" ", font=f)
@@ -206,9 +206,9 @@ def _layout(sp, text, size=52, maxw=1500):
     return lay
 
 
-def karaoke(line, t):
+def karaoke(line, t, size=52, maxw=1500):
     """gambar subtitle: kata yang sudah diucapkan putih, kata yang sedang diucapkan kuning"""
-    lay = _layout(line["sp"], line["text"])
+    lay = _layout(line["sp"], line["text"], size, maxw)
     env = np.asarray(line["env"]); ce = np.cumsum(env); tot = ce[-1] if len(ce) else 1
     i = int((t - line["start"]) * FPS)
     p = 0 if i < 0 else (1.01 if i >= len(ce) else ce[i] / max(tot, 1e-6))
