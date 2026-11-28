@@ -145,3 +145,43 @@ SHORT = dict(
         ("cta", "a12", 6, 6, -0.2, 2.8),      # Dadaaah + logo + subscribe
     ],
 )
+
+# Short tambahan (pilih dengan SHORT=<nama>)
+SHORTS = {
+    # Hook: hasil kendaraan terbang yang keren -> proses membuatnya
+    "bangun": dict(
+        hook=("ROBOT CILIK BIKIN", "KENDARAAN TERBANG!"),
+        bridge=("Bagaimana cara membuatnya?", "Yuk, lihat dari awal!"),
+        cta=("Bisakah ROBO FLYER X1 terbang?", "Tonton episode lengkapnya!"),
+        caption="Episode 2: Penemuan Kendaraan Terbang",
+        segs=[
+            ("hook", "a04", 2, 2, -0.3, 0.5),     # Tiko: "Waaaah! Keren sekali!" di depan kendaraan
+            ("bridge", "a02", 1, 1, 0.0, 2.5),    # lampu ide Lumo
+            ("main", "a02", 1, 1, -0.2, 0.3),     # "Aku punya ide! ... kendaraan yang bisa terbang?"
+            ("main", "a02", 5, 6, -0.2, 0.5),     # hologram ROBO FLYER X1 + "Waaaah!"
+            ("main", "a03", 2, 4, -0.2, 0.3),     # dibangun bertahap: energi, sayap, navigasi
+            ("main", "a03", 7, 7, -0.2, 0.6),     # Tiko pengantar perlengkapan
+            ("main", "a04", 1, 1, -0.2, 0.3),     # TARAA! selesai
+            ("main", "a04", 6, 6, -0.2, 0.4),     # "Aku mau duduk paling depan!"
+            ("cta", "a05", 4, 5, -0.2, 2.6),      # "Siap!" + lepas landas + subscribe
+        ],
+    ),
+    # Hook: Lumo sedih karena gagal -> pantang menyerah dan berhasil
+    "pantang": dict(
+        hook=("PENEMUAN LUMO", "GAGAL?!"),
+        bridge=("Apa yang terjadi?", "Yuk, lihat ceritanya!"),
+        cta=("Jangan mudah menyerah!", "Tonton episode lengkapnya!"),
+        caption="Episode 2: Penemuan Kendaraan Terbang",
+        segs=[
+            ("hook", "a07", 2, 2, -0.2, 0.6),     # Lumo: "Aduh! Kenapa penemuanku belum berhasil?"
+            ("bridge", "a06", 1, 1, 0.0, 2.5),    # kendaraan berputar-putar
+            ("main", "a06", 1, 1, -0.1, 0.4),     # Tiko pusing
+            ("main", "a06", 4, 4, -0.2, 0.6),     # Bimo: hentikan pengujian, kendaraan turun
+            ("main", "a07", 3, 4, -0.2, 0.4),     # Zetta & Bimo menghibur
+            ("main", "a08", 2, 2, -0.2, 0.3),     # Lumo menemukan solusi (lampu ide)
+            ("main", "a09", 1, 3, -0.2, 0.4),     # BERES! BERES! BERES!
+            ("main", "a10", 3, 3, -0.2, 0.4),     # "Kita berhasil karena semua saling membantu!"
+            ("cta", "a12", 6, 6, -0.2, 2.8),      # Dadaaah + logo + subscribe
+        ],
+    ),
+}

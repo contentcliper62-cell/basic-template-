@@ -5,6 +5,7 @@ Atur di naskah episode:  SHORT = dict(hook=(baris1, baris2), bridge=(baris1, bar
 jenis: "hook" | "bridge" | "main" | "cta". Nomor dialog mulai dari 1.
 Jalankan setelah adegan dirender (butuh audio work/<EP>/<id>.wav):
   EP=ep02 python short_adegan.py preview | render
+  EP=ep02 SHORT=bangun python short_adegan.py render     # Short lain dari SHORTS di naskah
 """
 import os, sys, math, wave, subprocess
 from multiprocessing import Pool
@@ -17,7 +18,9 @@ import adegan as G
 from config import WORK, OUT, script
 
 VW, VH, FPS, SR = 1080, 1920, 24, 44100
-CFG = script.SHORT
+NAME = os.environ.get("SHORT", "")  # pilih Short lain dari script.SHORTS, mis. SHORT=bangun
+CFG = script.SHORTS[NAME] if NAME else script.SHORT
+SDIR = os.path.join(WORK, "short" + ("_" + NAME if NAME else ""))
 SC = {s["id"]: s for s in script.SCENES}
 _C = {}
 
@@ -94,7 +97,7 @@ def job(args):
     kind, sid = seg[0], seg[1]
     scene = G.Scene(SC[sid]); scene.ui = False
     t0, t1 = window(seg, scene); n = int(round((t1 - t0) * FPS)); dur = n / FPS
-    out = os.path.join(WORK, "short", f"seg{k:02d}.mp4"); wp = out.replace(".mp4", ".wav")
+    out = os.path.join(SDIR, f"seg{k:02d}.mp4"); wp = out.replace(".mp4", ".wav")
     if kind == "bridge":
         a = A.music("happy", dur) * 0.6 * 32767; A.add(a, A.SFX["whoosh"] * 0.6 * 32767, 0.0)
     else:
@@ -114,7 +117,7 @@ def job(args):
 
 
 if __name__ == "__main__":
-    os.makedirs(os.path.join(WORK, "short"), exist_ok=True)
+    os.makedirs(SDIR, exist_ok=True)
     segs = CFG["segs"]
     if len(sys.argv) > 1 and sys.argv[1] == "preview":
         tot = 0; ims = []
@@ -123,11 +126,11 @@ if __name__ == "__main__":
             ims.append(vframe(seg[0], sc, t0 + (t1 - t0) * 0.6, (t1 - t0) * 0.6, t1 - t0).resize((270, 480)))
         Wd = Image.new("RGB", (270 * len(ims), 480))
         for k, im in enumerate(ims): Wd.paste(im, (k * 270, 0))
-        Wd.save(os.path.join(WORK, "short", "preview.jpg"), quality=85); print("total", round(tot, 1))
+        Wd.save(os.path.join(SDIR, "preview.jpg"), quality=85); print("total", round(tot, 1))
     else:
         with Pool(4) as pool: res = pool.map(job, list(enumerate(segs)))
         ins = sum([["-i", o] for o, _ in res], []); fl = "".join(f"[{i}:v][{i}:a]" for i in range(len(res)))
-        os.makedirs(OUT, exist_ok=True); out = os.path.join(OUT, "short.mp4")
+        os.makedirs(OUT, exist_ok=True); out = os.path.join(OUT, "short" + ("_" + NAME if NAME else "") + ".mp4")
         subprocess.run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", f"{fl}concat=n={len(res)}:v=1:a=1[v][a];[a]loudnorm=I=-14:TP=-1.5[a2]",
                         "-map", "[v]", "-map", "[a2]", "-c:v", "libx264", "-preset", "medium", "-crf", "19", "-pix_fmt", "yuv420p",
                         "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-movflags", "+faststart", out], check=True)
