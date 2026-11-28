@@ -1,0 +1,11 @@
+{
+  "name": "contentcliper62-plugins",
+  "owner": { "name": "contentcliper62-cell" },
+  "plugins": [
+    {
+      "name": "starter-kit",
+      "source": "./",
+      "description": "Starter Claude Code plugin with a motion-prompts skill for AI image-to-video."
+    }
+  ]
+}

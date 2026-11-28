@@ -17,6 +17,21 @@ A starter Claude Code plugin. It includes one working example of each kind of pl
 - Claude Code
 - `python3` (for the hook) and `node` 18 or newer (for the MCP server)
 
+## Install
+
+Inside Claude Code:
+
+```
+/plugin install starter-kit --marketplace contentcliper62-cell/basic-template-
+```
+
+Or in two steps on older versions:
+
+```
+/plugin marketplace add contentcliper62-cell/basic-template-
+/plugin install starter-kit@contentcliper62-plugins
+```
+
 ## Try it locally
 
 From the folder that contains this repository:
