@@ -97,3 +97,26 @@ SFX = {
     "whoosh": 0.5 * nburst(0.7, 5),
     "whoosh_late": np.concatenate([np.zeros(int(1.4 * SR)), 0.6 * nburst(0.8, 4)]),
 }
+
+
+def ambient(kind, dur):
+    """suasana latar sepanjang adegan"""
+    n = int(dur * SR); out = np.zeros(n)
+    if kind == "hutan":
+        x = rng.standard_normal(n); k = 60; x = np.convolve(x, np.ones(k) / k, mode="same") * 6
+        mod = 0.5 + 0.5 * np.sin(2 * np.pi * 0.3 * np.arange(n) / SR) * np.sin(2 * np.pi * 1.7 * np.arange(n) / SR)
+        out += 0.05 * x * mod  # gemericik air
+        r = np.random.default_rng(3); t0 = 0.6
+        while t0 < dur - 1:  # kicau burung lucu
+            f = r.uniform(2200, 3600)
+            for j in range(r.integers(2, 4)):
+                add(out, 0.12 * sweep(f, f * r.uniform(1.2, 1.6), 0.09, 1.0), t0 + j * 0.13)
+            t0 += r.uniform(1.6, 3.2)
+    fade = np.minimum(1, np.arange(n) / SR) * np.minimum(1, (n - np.arange(n)) / SR)
+    return out * fade
+
+
+SFX["ranting"] = 0.7 * nburst(0.12, 40) + 0.5 * np.concatenate([np.zeros(int(0.09 * SR)), nburst(0.1, 50)])[:int(0.12 * SR)]
+SFX["sparkle"] = chime([88, 91, 96, 100], 0.05, 0.25)
+SFX["hutan"] = chime([79, 83, 86], 0.12, 0.15)
+SFX["tiup"] = 0.3 * nburst(0.6, 5)

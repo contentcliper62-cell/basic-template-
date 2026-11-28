@@ -58,6 +58,8 @@ def main():
         own = [os.path.join(EPDIR, "voice_src", lid + e) for e in (".mp3", ".wav")]
         own = [p for p in own if os.path.exists(p)]
         dst = os.path.join(out, lid + ".wav")
+        if os.path.exists(dst) and not os.environ.get("ULANG"):
+            continue  # sudah ada; set ULANG=1 untuk membuat ulang
         if own:
             robotize(own[0], dst, script.VOICES.get(sp, (0, 1))[0]); continue
         v = v or model()

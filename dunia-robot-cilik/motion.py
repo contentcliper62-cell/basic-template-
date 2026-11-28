@@ -100,6 +100,9 @@ COMIC = {  # sfx -> [(kata, detik setelah bunyi mulai, warna)]
     "boing": [("BOING!", 0.0, (255, 220, 60))],
     "whoosh_late": [("WUSSH!", 1.4, (120, 220, 255))],
     "whoosh": [("WUSSH!", 0.0, (120, 220, 255))],
+    "ranting": [("KRAK!", 0.0, (255, 170, 80))],
+    "sparkle": [("WAAAH!", 0.1, (255, 140, 210))],
+    "hutan": [("CIP! CIP!", 0.4, (140, 240, 140))],
     # Episode 1
     "alarm": [("NGIUNG!", 0.0, (255, 90, 90)), ("NGIUNG!", 0.85, (255, 90, 90))],
     "beepfast": [("BIP BIP BIP!", 0.3, (110, 255, 140))],

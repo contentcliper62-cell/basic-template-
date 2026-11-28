@@ -108,6 +108,21 @@ def prop(kind):
         im = Image.new("RGBA", (330, 230), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
         d.rounded_rectangle((0, 0, 329, 229), 22, fill=(60, 200, 255, 90), outline=(150, 240, 255, 255), width=4)
         d.text((22, 10), "ANALISIS", font=E.font(36), fill=(220, 250, 255))
+    elif kind == "mimpi":  # gelembung khayalan: pohon berbuah baterai
+        im = Image.new("RGBA", (420, 380), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+        for cx_, cy_, r_ in ((210, 150, 150), (110, 170, 80), (310, 170, 80), (170, 70, 75), (260, 70, 75)):
+            d.ellipse((cx_ - r_, cy_ - r_, cx_ + r_, cy_ + r_), fill=(255, 255, 255, 235))
+        d.ellipse((70, 300, 110, 340), fill=(255, 255, 255, 235)); d.ellipse((40, 345, 64, 369), fill=(255, 255, 255, 235))
+        d.rectangle((195, 160, 225, 250), fill=(140, 90, 50))
+        d.ellipse((120, 50, 300, 190), fill=(90, 200, 90))
+        for bx_, by_ in ((160, 90), (230, 80), (195, 135), (255, 140)):
+            d.rounded_rectangle((bx_, by_, bx_ + 26, by_ + 44), 5, fill=(255, 210, 60), outline=(60, 60, 60), width=3)
+            d.rectangle((bx_ + 8, by_ - 6, bx_ + 18, by_), fill=(60, 60, 60))
+            d.text((bx_ + 6, by_ + 4), "+", font=E.font(28), fill=(60, 60, 60))
+    elif kind == "heart":
+        im = Image.new("RGBA", (80, 72), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+        d.ellipse((0, 0, 44, 44), fill=(255, 120, 200)); d.ellipse((36, 0, 80, 44), fill=(255, 120, 200))
+        d.polygon([(3, 30), (77, 30), (40, 72)], fill=(255, 120, 200))
     else:
         raise KeyError(kind)
     _P[kind] = im
@@ -249,10 +264,37 @@ class Scene:
                 hg = scaled(hologram(t, random.random() < 0.08), z)
                 hg = with_alpha(hg, ha * (0.9 + 0.1 * math.sin(t * 9)))
                 fr.paste(hg, (int(hx - hg.width / 2), int(hy - hg.height / 2)), hg)
+        # efek latar
+        if self.sc.get("partikel") == "kunang":
+            rnd = random.Random(11)
+            for j in range(34):
+                bx0, by0 = rnd.uniform(0, W), rnd.uniform(H * 0.15, H * 0.85); ph2 = rnd.uniform(0, 6.3)
+                px2, py2 = S(bx0 + 40 * math.sin(t * 0.7 + ph2), by0 + 30 * math.sin(t * 0.9 + ph2 * 2))
+                tw = 0.5 + 0.5 * math.sin(t * 3 + ph2)
+                g = E.glow_dot(4 if tw < 0.5 else 6, rnd.choice([(200, 255, 140), (140, 230, 255), (255, 240, 150)]))
+                fr.paste(g, (int(px2 - g.width / 2), int(py2 - g.height / 2)), g)
+        cb = next((l for l in self.lines if "cahaya_biru" in l["o"].get("fx", [])), None)
+        if cb and t >= cb["start"] - 0.2:
+            a = ease((t - cb["start"] + 0.2) / 0.8) * (0.75 + 0.25 * math.sin(t * 4))
+            wx, wy = self.sc.get("cahaya_pos", (W * 0.46, H * 0.52))
+            key = "bluelight"
+            if key not in _P:
+                gl = Image.new("RGBA", (700, 500), (90, 190, 255, 0)); m = Image.new("L", (700, 500), 0)
+                ImageDraw.Draw(m).ellipse((90, 70, 610, 430), fill=255); m = m.filter(ImageFilter.GaussianBlur(60))
+                ImageDraw.Draw(m).ellipse((260, 190, 440, 310), fill=255); gl.putalpha(m.filter(ImageFilter.GaussianBlur(25)))
+                _P[key] = gl
+            gl = with_alpha(scaled(_P[key], z * 1.2), a); px2, py2 = S(wx, wy)
+            for _ in range(2): fr.paste(gl, (int(px2 - gl.width / 2), int(py2 - gl.height / 2)), gl)
+            for j in range(8):
+                ang2 = t * 1.5 + j * 0.785; g = E.glow_dot(5, (150, 230, 255))
+                qx, qy = S(wx + 120 * math.cos(ang2), wy + 70 * math.sin(ang2))
+                fr.paste(g, (int(qx - g.width / 2), int(qy - g.height / 2)), g)
         # robot
         n = len(self.cast); draws = []
         for k, name in enumerate(self.cast):
             x = self.x0[name]; feet = FLOOR; h = CH; ang = 0.0; sq = 0.0; alpha = 1.0
+            ml = next((l for l in self.lines if (l["o"].get("act", {}).get(name) or l["o"].get("act", {}).get("all")) == "masuk"), None)
+            if ml and t < ml["start"] - 0.1: x -= 0.8 * W
             ph = k * 1.9
             feet -= 4 * math.sin(2 * math.pi * 0.7 * t + ph); ang += 1.6 * math.sin(2 * math.pi * 0.35 * t + ph)
             sq += 0.012 * math.sin(2 * math.pi * 0.7 * t + ph)
@@ -269,7 +311,7 @@ class Scene:
                     feet -= 90 * j; sq += 0.12 * j; x -= 40 * ease(u / 0.3)
                     if u < 0.4: x += 8 * math.sin(t * 80)
                     if 0 <= u < 0.12: self._flash = 0.35
-                    m = scaled(prop("excl"), z * ease_back(u / 0.35)); px, py = S(x + 70, FLOOR - CH * 1.12)
+                    m = scaled(prop("excl"), z * 0.8 * ease_back(u / 0.35)); px, py = S(x + 120, FLOOR - CH * 1.0)
                     over.append((m, px - m.width / 2, py - m.height / 2 + 10 * math.sin(t * 10)))
                 elif act == "kaget":
                     x -= 40 * (1 - ease((u - end - 0.4) / 0.8))
@@ -319,6 +361,26 @@ class Scene:
                     b = scaled(prop("bekal"), z * 0.75 * ease_back(u / 0.4))
                     px, py = S(x + CH * 0.42, FLOOR - CH * 0.82 - abs(math.sin(u * 8)) * 25)
                     over.append((b, px - b.width / 2, py - b.height / 2))
+                if act == "masuk" and u < 2.2:
+                    v = (u - k * 0.18) / 1.6
+                    if v < 1:
+                        x -= (1 - ease(v)) * 0.8 * W; feet -= abs(math.sin(u * 9)) * 22; ang += 4 * math.sin(u * 9)
+                if act == "kagum" and u < end + 0.5:
+                    feet -= abs(math.sin(u * 5)) * 30; ang += 3 * math.sin(u * 5); sq += 0.03 * abs(math.sin(u * 5))
+                    for j in range(3):
+                        v = (u * 0.7 + j / 3) % 1
+                        hr = scaled(prop("heart"), z * (0.5 + 0.4 * v)); px, py = S(x - 120 + j * 110, FLOOR - CH * 1.0 - 160 * v)
+                        over.append((with_alpha(hr, 1 - v), px - hr.width / 2, py))
+                    for j in range(6):
+                        g = E.glow_dot(5, (255, 240, 150)); a2 = t * 3 + j * 1.05
+                        px, py = S(x + 160 * math.cos(a2), FLOOR - CH * 0.75 + 80 * math.sin(a2))
+                        over.append((g, px - g.width / 2, py - g.height / 2))
+                if act == "takut" and u < end + 0.3:
+                    x += 6 * math.sin(t * 60); h *= 0.97; ang += 2 * math.sin(t * 45)
+                if act == "mimpi" and u < end + 0.6:
+                    feet -= abs(math.sin(u * 6)) * 15
+                    b = scaled(prop("mimpi"), z * 0.62 * ease_back(u / 0.45)); px, py = S(x + CH * 0.62, FLOOR - CH * 0.98 + 8 * math.sin(t * 2))
+                    over.append((with_alpha(b, 1 - ease((u - end - 0.2) / 0.4)), px - b.width / 2, py - b.height / 2))
                 if act == "lompat" and u < end + 0.6:
                     v = u - k * 0.06
                     j = math.sin(min(1, max(0, v) / 0.6) * math.pi) if 0 <= v < 0.6 else 0
@@ -347,6 +409,12 @@ class Scene:
             sh = E.glow_dot(30, (0, 0, 0))  # bayangan di lantai
             fr.paste(sh.resize((int(sp.width * 0.9), int(60 * z))), (int(px - sp.width * 0.45), int(py - 35 * z)), sh.resize((int(sp.width * 0.9), int(60 * z))))
             fr.paste(sp, (int(px - sp.width / 2), int(py - sp.height + (sp.height - h * z * (1 + sq)) * 0.5)), sp)
+        if self.sc.get("partikel") == "jejak":
+            for j in range(40):
+                v = ((j / 40) + t * 0.12) % 1
+                rx = -100 + v * (W + 300); ry = H * 0.74 - 50 * math.sin(v * 3.2) + 8 * math.sin(t * 3 + j)
+                g = E.glow_dot(12 if (j + int(t * 5)) % 4 == 0 else 9, (80, 190, 255)); px2, py2 = S(rx, ry)
+                fr.paste(g, (int(px2 - g.width / 2), int(py2 - g.height / 2)), g)
         heads = {nm: S(x, feet - h * 1.0) for nm, x, feet, h, *_ in draws}
         for nm, x, feet, h, *_ in draws:
             for act, u, l in self.acts(nm, t):
@@ -402,6 +470,7 @@ class Scene:
 def scene_audio(sc, lines, dur, path):
     n = int(dur * A.SR); voice = np.zeros(n); sfx = np.zeros(n); duck = np.zeros(n)
     if sc.get("intro_sfx"): A.add(sfx, A.SFX[sc["intro_sfx"]], 0.3)
+    if sc.get("ambient"): A.add(sfx, A.ambient(sc["ambient"], dur), 0)
     A.add(sfx, 0.7 * A.SFX["whoosh"], 0.0); A.add(sfx, 0.7 * A.SFX["whoosh"], dur - 0.75)
     for l in lines:
         with wave.open(os.path.join(WORK, "voice", l["lid"] + ".wav")) as w:
