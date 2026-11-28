@@ -125,3 +125,54 @@ SCENES = [
         ("S", "Sampai jumpa di petualangan berikutnya!", dict(cam="wide", act={"all": "lompat"}, sfx="dadah", logo=True, hold=3.5)),
     ]),
 ]
+
+# ---------------- YouTube Shorts (9:16) dengan hook
+CAP = "Episode 3: Misteri Hutan Ajaib"
+SHORT = dict(  # 1. misteri: hutan kehilangan cahaya
+    hook=("HUTAN AJAIB", "KEHILANGAN CAHAYA?!"),
+    bridge=("Apa yang terjadi?", "Yuk, lihat dari awal!"),
+    cta=("Bisakah hutan bercahaya lagi?", "Tonton episode lengkapnya!"),
+    caption=CAP,
+    segs=[
+        ("hook", "a04", 2, 2, -0.3, 0.6),     # Bimo di kendaraan: "kenapa hutan ini menjadi sangat redup?"
+        ("bridge", "a01", 2, 2, -0.1, 2.5),   # peringatan SINYAL DARURAT
+        ("main", "a01", 2, 3, -0.2, 0.3),     # Zetta: sinyal darurat! / Bimo: apa yang terjadi?
+        ("main", "a02", 3, 3, -0.2, 0.3),     # Lumo: energi cahaya menurun (hologram)
+        ("main", "a03", 6, 6, -0.2, 0.8),     # "Ayo terbang!"
+        ("main", "a07", 4, 5, -0.2, 0.3),     # batu energi di bawah akar
+        ("main", "a10", 1, 1, -0.2, 0.3),     # hutan kembali bercahaya
+        ("cta", "a10", 5, 5, -0.2, 2.6),      # "Hore! Hutan Ajaib kembali cerah!" + subscribe
+    ],
+)
+SHORTS = {
+    "batu": dict(  # 2. visual: batu ajaib menyalakan hutan
+        hook=("BATU AJAIB INI", "BISA MENYALAKAN HUTAN!"),
+        bridge=("Di mana batu ini ditemukan?", "Yuk, lihat ceritanya!"),
+        cta=("Hutan Ajaib bercahaya lagi!", "Tonton episode lengkapnya!"),
+        caption=CAP,
+        segs=[
+            ("hook", "a09", 5, 5, -0.4, 0.6),     # Lumo: "Cahayanya mulai kembali!" + batu menyala
+            ("bridge", "a07", 1, 1, 0.0, 2.5),    # pohon tua & cahaya biru samar
+            ("main", "a07", 2, 4, -0.2, 0.3),     # Zetta menemukan batu energi
+            ("main", "a08", 1, 2, -0.2, 0.3),     # tertutup akar, cahaya tidak menyebar
+            ("main", "a09", 4, 5, -0.2, 0.4),     # Tiko kumpulkan daun -> cahaya kembali
+            ("main", "a10", 1, 1, -0.2, 0.3),     # gelombang cahaya, bunga bermekaran
+            ("cta", "a11", 1, 1, -0.2, 2.4),      # hewan-hewan keluar + subscribe
+        ],
+    ),
+    "alam": dict(  # 3. edukasi: semua bagian alam saling berhubungan
+        hook=("KENAPA SUNGAI INI", "KEHILANGAN KILAU?"),
+        bridge=("Ternyata alam saling berhubungan!", "Yuk, cari tahu!"),
+        cta=("Ayo jaga alam kita!", "Tonton episode lengkapnya!"),
+        caption=CAP,
+        segs=[
+            ("hook", "a06", 1, 1, 0.0, 0.6),      # Zetta: sungai kehilangan cahayanya
+            ("bridge", "a06", 2, 2, -0.1, 2.5),
+            ("main", "a06", 4, 6, -0.2, 0.3),     # tanaman butuh cahaya, semua saling berhubungan
+            ("main", "a10", 3, 4, -0.2, 0.3),     # alam butuh keseimbangan
+            ("main", "a11", 1, 1, -0.2, 0.3),     # hewan-hewan keluar
+            ("main", "a12", 2, 4, -0.2, 0.3),     # jaga lingkungan, jangan buang sampah, sayangi pohon
+            ("cta", "a12", 6, 6, -0.2, 2.6),      # "Sampai jumpa!" + logo + subscribe
+        ],
+    ),
+}
