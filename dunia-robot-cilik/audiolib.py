@@ -120,3 +120,39 @@ SFX["ranting"] = 0.7 * nburst(0.12, 40) + 0.5 * np.concatenate([np.zeros(int(0.0
 SFX["sparkle"] = chime([88, 91, 96, 100], 0.05, 0.25)
 SFX["hutan"] = chime([79, 83, 86], 0.12, 0.15)
 SFX["tiup"] = 0.3 * nburst(0.6, 5)
+
+
+# ---- Episode 2 (kendaraan terbang)
+def _hum(dur, f=70, amp=0.25):
+    t = np.arange(int(dur * SR)) / SR
+    return amp * (np.sin(2 * np.pi * f * t) + 0.5 * np.sin(2 * np.pi * f * 2.01 * t) + 0.25 * np.sin(2 * np.pi * f * 3.02 * t))
+
+
+def _mesin():
+    a = sweep(60, 220, 1.2, 0.35, 0.08); b = _hum(0.8, 110, 0.18) * np.linspace(1, 0, int(0.8 * SR))
+    return np.concatenate([a, b])
+
+
+SFX["mesin"] = _mesin()
+SFX["wuush"] = np.concatenate([sweep(200, 900, 0.9, 0.3, 0.15), 0.5 * nburst(0.9, 3)])
+SFX["tools"] = np.zeros(int(4.2 * SR))
+for _k in range(10):
+    add(SFX["tools"], 0.22 * tone(rng.uniform(900, 2300), 0.22, 18, (1, .6, .4, .3)), _k * 0.4)
+    if _k % 3 == 0: add(SFX["tools"], 0.15 * sweep(300, 600, 0.3, 1.0, 0.1), _k * 0.4 + 0.15)
+SFX["taraa"] = chime([72, 76, 79, 84, 88, 91], 0.09, 0.32)
+SFX["ide"] = 0.35 * tone(note(88), 1.0, 3, (1, 0, .4)) + 0.2 * tone(note(95), 1.0, 4, (1,))
+_t = np.arange(int(1.6 * SR)) / SR
+SFX["pusing"] = 0.3 * np.sin(2 * np.pi * np.cumsum(600 + 250 * np.sin(2 * np.pi * 3 * _t)) / SR) * np.minimum(1, (1.6 - _t) / 0.3)
+SFX["sedih"] = np.concatenate([0.3 * tone(note(m), 0.45, 2.5, (1, .5, .3)) for m in (67, 66, 65)] + [0.3 * tone(note(64), 1.0, 1.5, (1, .5, .3))])
+SFX["cek"] = chime([84, 91], 0.08, 0.3)
+SFX["tawa_semua"] = chime([79, 76, 79, 76], 0.12, 0.15)
+SFX["dadah"] = chime([72, 76, 79, 84, 88], 0.08, 0.3)
+_amb_old = ambient
+
+
+def ambient(kind, dur):
+    if kind == "mesin":
+        n = int(dur * SR); h = _hum(dur, 82, 0.08)[:n] + 0.03 * np.convolve(rng.standard_normal(n), np.ones(40) / 40, mode="same") * 5
+        fade = np.minimum(1, np.arange(n) / SR) * np.minimum(1, (n - np.arange(n)) / SR)
+        return h * fade
+    return _amb_old(kind, dur)
