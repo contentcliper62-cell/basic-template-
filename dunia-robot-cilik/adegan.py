@@ -1,0 +1,434 @@
+"""Animasi per adegan dengan robot yang bergerak dan kamera dinamis.
+
+Pakai:
+  EP=ep01_asli python voices_local.py          # buat suara (sekali)
+  EP=ep01_asli python adegan.py preview        # gambar pratinjau (storyboard)
+  EP=ep01_asli python adegan.py render [a03,a04]
+Hasil: output/<EP>/<id_adegan>.mp4 (+ gabungan semua adegan)
+"""
+import os, sys, math, random, wave, subprocess, json
+from collections import OrderedDict
+from multiprocessing import Pool
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+import engine as E
+from config import ROOT, WORK, OUT, script
+import audiolib as A
+
+W, H, FPS = 1920, 1080, 24
+FLOOR = 0.965 * H
+CH = 0.50 * H
+POS = {4: [0.2, 0.4, 0.6, 0.8], 5: [0.13, 0.30, 0.47, 0.64, 0.83]}
+COL = E.COLORS
+
+
+# ------------------------------------------------------------------ timeline
+def wav(lid):
+    with wave.open(os.path.join(WORK, "voice", lid + ".wav")) as w:
+        sr = w.getframerate(); a = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(np.float32) / 32768
+    hop = sr // FPS
+    env = np.array([np.sqrt(np.mean(a[i:i + hop] ** 2)) for i in range(0, len(a), hop)] or [0])
+    env = np.convolve(env / (env.max() + 1e-6), [0.25, 0.5, 0.25], mode="same")
+    return len(a) / sr, env
+
+
+def timeline(sc):
+    cur = sc.get("lead", 0.8); lines = []
+    for k, (sp, text, o) in enumerate(sc["lines"], 1):
+        lid = f"{sc['id']}_{k:02d}"; dur, env = wav(lid)
+        st = cur + o.get("pre", 0.4)
+        lines.append(dict(lid=lid, sp=sp, text=text, o=o, start=st, end=st + dur, dur=dur, env=env))
+        cur = st + dur + 0.3 + o.get("hold", 0)
+    return lines, math.ceil((cur + 0.8) * FPS) / FPS
+
+
+# ------------------------------------------------------------------ sprites (rotasi, squash) dengan cache LRU
+LRU = OrderedDict()
+
+
+def spr(name, h, ang=0.0, sq=0.0, bright=1.0):
+    key = (name, int(h / 6) * 6, round(ang), round(sq, 2), round(bright, 1))
+    if key in LRU:
+        LRU.move_to_end(key); return LRU[key]
+    src = E.char_img(name)
+    hh = max(8, key[1]); ww = int(src.width * hh / src.height)
+    im = src.resize((max(4, int(ww * (1 - key[3] * 0.6))), max(4, int(hh * (1 + key[3])))), Image.BILINEAR)
+    if key[4] < 1:
+        r, g, b, a = im.split(); f = key[4]
+        im = Image.merge("RGBA", [c.point(lambda v: int(v * f)) for c in (r, g, b)] + [a])
+    if key[2]:
+        im = im.rotate(key[2], resample=Image.BICUBIC, expand=True)
+    LRU[key] = im
+    if len(LRU) > 500: LRU.popitem(last=False)
+    return im
+
+
+# ------------------------------------------------------------------ properti (alat, bekal, tanda)
+_P = {}
+
+
+def prop(kind):
+    if kind in _P: return _P[kind]
+    if kind == "scanner":
+        im = Image.new("RGBA", (150, 210), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+        d.rounded_rectangle((10, 10, 140, 200), 24, fill=(60, 70, 90), outline=(200, 210, 230), width=5)
+        d.rounded_rectangle((25, 28, 125, 110), 12, fill=(10, 40, 20))
+        d.line([(30, 70), (50, 70), (60, 45), (72, 95), (84, 60), (95, 70), (120, 70)], fill=(90, 255, 120), width=5)
+        for i, c in enumerate([(255, 80, 80), (255, 220, 60), (90, 255, 120)]):
+            d.ellipse((30 + i * 35, 135, 55 + i * 35, 160), fill=c)
+        d.line((75, 10, 75, -30), fill=(200, 210, 230), width=6)
+    elif kind == "bekal":
+        im = Image.new("RGBA", (240, 190), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+        d.arc((70, 0, 170, 80), 180, 360, fill=(255, 210, 60), width=14)
+        d.rounded_rectangle((10, 40, 230, 180), 28, fill=(255, 90, 90), outline=(255, 255, 255), width=6)
+        d.rectangle((10, 95, 230, 115), fill=(255, 210, 60))
+        d.ellipse((100, 85, 140, 125), fill=(255, 255, 255))
+    elif kind == "excl":
+        im = E.text_img("!", 170, fill=(255, 230, 60), stroke=10, stroke_fill=(150, 0, 20))
+    elif kind == "quest":
+        im = E.text_img("?", 150, fill=(160, 230, 255), stroke=9, stroke_fill=(20, 30, 80))
+    elif kind == "haha":
+        im = E.text_img("Ha ha!", 70, fill=(255, 255, 255), stroke=7, stroke_fill=(20, 20, 60))
+    elif kind == "z":
+        im = E.text_img("Z", 90, fill=(200, 220, 255), stroke=7, stroke_fill=(30, 30, 80))
+    elif kind == "tablet":
+        im = Image.new("RGBA", (330, 230), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+        d.rounded_rectangle((0, 0, 329, 229), 22, fill=(60, 200, 255, 90), outline=(150, 240, 255, 255), width=4)
+        d.text((22, 10), "ANALISIS", font=E.font(36), fill=(220, 250, 255))
+    else:
+        raise KeyError(kind)
+    _P[kind] = im
+    return im
+
+
+def scaled(im, s):
+    return im.resize((max(1, int(im.width * s)), max(1, int(im.height * s))), Image.BILINEAR)
+
+
+def with_alpha(im, a):
+    if a >= 0.99: return im
+    im = im.copy(); im.putalpha(im.split()[3].point(lambda v: int(v * max(0, a)))); return im
+
+
+# ------------------------------------------------------------------ hologram
+def hologram(t, flick):
+    base = _P.get("holo_base")
+    if base is None:
+        base = E.panel(760, 400, col=(20, 90, 150), border=(150, 240, 255), alpha=165)
+        d = ImageDraw.Draw(base)
+        d.text((280, 18), "KRISTAL ENERGI", font=E.font(46), fill=(220, 250, 255))
+        _P["holo_base"] = base
+    im = base.copy(); d = ImageDraw.Draw(im)
+    cr = E.make_crystal(220); jx = int(random.uniform(-8, 8)) if flick else 0
+    im.alpha_composite(with_alpha(cr, 0.6 if flick else 1.0), (60 + jx, 400 // 2 - cr.height // 2 + 20))
+    lvl = 0.23 + 0.1 * math.sin(t * 2)
+    d.rounded_rectangle((300, 120, 720, 175), 14, outline=(220, 250, 255), width=4)
+    d.rounded_rectangle((308, 128, 308 + int(404 * lvl), 167), 10, fill=(255, 80, 80))
+    d.text((300, 185), f"Energi: {int(lvl * 100)}%", font=E.font(44), fill=(255, 255, 255))
+    if int(t * 2.5) % 2 == 0:
+        d.text((300, 255), "TIDAK STABIL!", font=E.font(64), fill=(255, 90, 90), stroke_width=4, stroke_fill=(80, 0, 0))
+    for y in range(0, im.height, 6):  # garis scan hologram
+        d.line((8, y, im.width - 8, y), fill=(200, 250, 255, 18))
+    return im
+
+
+# ------------------------------------------------------------------ kamera
+def cam_target(spec, xs):
+    if spec == "wide": return (W / 2, H / 2, 1.0)
+    kind, who = spec.split(":")
+    names = who.split(",")
+    x = sum(xs[n] for n in names) / len(names)
+    z = {"close": 1.7, "medium": 1.32, "two": 1.4}[kind]
+    y = FLOOR - CH * (0.62 if kind == "close" else 0.5)
+    return (x, y, z)
+
+
+def clamp_cam(cx, cy, z):
+    hw, hh = W / 2 / z, H / 2 / z
+    cx = min(max(cx, -96 + hw), W + 96 - hw); cy = min(max(cy, -54 + hh), H + 54 - hh)
+    return cx, cy, z
+
+
+def ease(x): x = min(1, max(0, x)); return x * x * (3 - 2 * x)
+
+
+def ease_back(x):
+    x = min(1, max(0, x)); c1 = 1.70158; c3 = c1 + 1
+    return 1 + c3 * (x - 1) ** 3 + c1 * (x - 1) ** 2
+
+
+# ------------------------------------------------------------------ frame
+class Scene:
+    def __init__(self, sc):
+        self.sc = sc; self.lines, self.dur = timeline(sc)
+        self.cast = sc["cast"]; pos = POS[len(self.cast)]
+        self.x0 = {n: pos[i] * W for i, n in enumerate(self.cast)}
+        self.big = E.bg_big(sc["bg"])
+        if sc.get("grade") == "dusk":
+            a = np.asarray(self.big).astype(np.float32) * np.array([0.95, 0.78, 0.72]) * 0.78
+            self.big = Image.fromarray(a.clip(0, 255).astype(np.uint8))
+
+    def line_at(self, t):
+        cur = None
+        for l in self.lines:
+            if l["start"] - 0.05 <= t <= l["end"] + 0.35: cur = l
+        return cur
+
+    def last_started(self, t):
+        cur = None
+        for l in self.lines:
+            if l["start"] - 0.25 <= t: cur = l
+        return cur
+
+    def camera(self, t):
+        prev = (W / 2, H / 2, 1.0); cur = prev; t0 = 0
+        for l in self.lines:
+            if t >= l["start"] - 0.25:
+                prev = cur; cur = cam_target(l["o"].get("cam", "wide"), self.x0); t0 = l["start"] - 0.25
+        u = ease((t - t0) / 0.7)
+        c = [a + (b - a) * u for a, b in zip(prev, cur)]
+        c[0] += 5 * math.sin(t * 0.7); c[1] += 3 * math.sin(t * 0.9 + 1)
+        c[2] *= 1 + 0.015 * t / max(self.dur, 1)
+        return clamp_cam(*c)
+
+    def acts(self, name, t):
+        """aksi yang aktif untuk robot ini: daftar (aksi, u=waktu sejak mulai, line)"""
+        out = []
+        for l in self.lines:
+            a = l["o"].get("act", {})
+            act = a.get(name) or a.get("all")
+            if act and t >= l["start"] - 0.1:
+                out.append((act, t - l["start"], l))
+        return out
+
+    def frame(self, t):
+        cx, cy, z = self.camera(t)
+        box = (cx - W / 2 / z + 96, cy - H / 2 / z + 54, cx + W / 2 / z + 96, cy + H / 2 / z + 54)
+        fr = self.big.resize((W, H), Image.BILINEAR, box=box)
+        S = lambda wx, wy: ((wx - cx) * z + W / 2, (wy - cy) * z + H / 2)
+        al = self.line_at(t); spk = E.SPK.get(al["sp"]) if al else None
+        fx = set(f for l in self.lines if t >= l["start"] for f in l["o"].get("fx", []))
+        bright = 1.0
+        if "flicker" in fx:
+            v = math.sin(t * 31) + math.sin(t * 17.3) + math.sin(t * 7.1)
+            bright = 0.55 if v > 1.2 else (0.85 if v > 0.6 else 1.0)
+            if bright < 1: fr = Image.blend(Image.new("RGB", (W, H)), fr, bright)
+        over = []  # (gambar, x, y) di layar, digambar setelah robot
+        # hologram (Adegan HQ)
+        if self.sc.get("hologram"):
+            l0 = self.lines[0]; ha = ease((t - l0["start"] + 0.2) / 0.8)
+            if ha > 0.02:
+                hx, hy = S(W / 2, 330)
+                d = ImageDraw.Draw(fr, "RGBA")
+                bx, by = S(W / 2, FLOOR - 40)
+                d.polygon([(bx - 40 * z, by), (bx + 40 * z, by), (hx + 330 * z, hy + 190 * z), (hx - 330 * z, hy + 190 * z)], fill=(120, 220, 255, int(35 * ha)))
+                hg = scaled(hologram(t, random.random() < 0.08), z)
+                hg = with_alpha(hg, ha * (0.9 + 0.1 * math.sin(t * 9)))
+                fr.paste(hg, (int(hx - hg.width / 2), int(hy - hg.height / 2)), hg)
+        # robot
+        n = len(self.cast); draws = []
+        for k, name in enumerate(self.cast):
+            x = self.x0[name]; feet = FLOOR; h = CH; ang = 0.0; sq = 0.0; alpha = 1.0
+            ph = k * 1.9
+            feet -= 4 * math.sin(2 * math.pi * 0.7 * t + ph); ang += 1.6 * math.sin(2 * math.pi * 0.35 * t + ph)
+            sq += 0.012 * math.sin(2 * math.pi * 0.7 * t + ph)
+            sx = E.SPK.get(al["sp"]) if al else None
+            if al and al["sp"] not in ("N", "S") and sx != name and sx in self.x0:
+                ang += -3.5 * math.copysign(1, self.x0[sx] - x)  # condong ke arah yang bicara
+            if al and (sx == name or (al["sp"] == "S")):
+                i = int((t - al["start"]) * FPS); e = al["env"][i] if 0 <= i < len(al["env"]) else 0
+                sq += 0.06 * e; feet -= 16 * e; ang += 2.5 * math.sin(t * 9) * e
+            for act, u, l in self.acts(name, t):
+                end = l["end"] - l["start"]
+                if act == "kaget" and u < end + 0.4:
+                    j = math.sin(min(1, u / 0.55) * math.pi) if u < 0.55 else 0
+                    feet -= 90 * j; sq += 0.12 * j; x -= 40 * ease(u / 0.3)
+                    if u < 0.4: x += 8 * math.sin(t * 80)
+                    m = scaled(prop("excl"), z * ease_back(u / 0.35)); px, py = S(x + 70, FLOOR - CH * 1.12)
+                    over.append((m, px - m.width / 2, py - m.height / 2 + 10 * math.sin(t * 10)))
+                elif act == "kaget":
+                    x -= 40 * (1 - ease((u - end - 0.4) / 0.8))
+                if act in ("scan", "alat") and u < end + 0.6:
+                    lift = 40 if act == "alat" else 0
+                    s = scaled(prop("scanner"), z * 0.8 * ease_back(u / 0.4))
+                    px, py = S(x + CH * 0.30, FLOOR - CH * 0.62 - lift - 10 * math.sin(t * 4))
+                    over.append((s, px - s.width / 2, py - s.height / 2))
+                    if act == "scan":
+                        d = ImageDraw.Draw(fr, "RGBA"); sw = math.sin(t * 3)
+                        ax, ay = px, py - 40 * z
+                        tx1, ty1 = S(x + CH * 0.30 + 380 + 150 * sw, FLOOR - CH * 1.25)
+                        tx2, ty2 = S(x + CH * 0.30 + 520 + 150 * sw, FLOOR - CH * 0.7)
+                        over.append(("beam", [(ax, ay), (tx1, ty1), (tx2, ty2)], None))
+                    if act == "alat":
+                        for j in range(5):
+                            g = E.glow_dot(5, (150, 255, 170)); a2 = t * 4 + j * 1.26
+                            over.append((g, px + 90 * z * math.cos(a2) - g.width / 2, py + 90 * z * math.sin(a2) - g.height / 2))
+                if act == "pikir" and u < end + 0.4:
+                    ang += 7 * ease(u / 0.6) * (1 - ease((u - end) / 0.4)); feet -= 6 * math.sin(t * 3)
+                    m = scaled(prop("quest"), z * 0.8 * ease_back(u / 0.4)); px, py = S(x + 90, FLOOR - CH * 1.1)
+                    over.append((m, px - m.width / 2, py - m.height / 2 + 8 * math.sin(t * 4)))
+                    for j in range(3):
+                        g = E.glow_dot(4, (200, 160, 255)); px2, py2 = S(x + 30 + j * 28, FLOOR - CH * 0.98 + j * -18)
+                        if (t * 3) % 3 > j: over.append((g, px2 - g.width / 2, py2 - g.height / 2))
+                if act == "lucu" and u < end + 0.3:
+                    feet -= abs(math.sin(u * 7)) * 45; ang += 7 * math.sin(u * 14); sq += 0.05 * abs(math.sin(u * 7))
+                if act == "tawa" and u < end + 0.3:
+                    feet -= abs(math.sin(u * 12)) * 12; ang += 4 * math.sin(u * 24)
+                    if u < end:
+                        m = scaled(prop("haha"), z * 0.9); px, py = S(x - 140 + 25 * math.sin(u * 5), FLOOR - CH * 1.05 - (u % 1.2) * 60)
+                        over.append((with_alpha(m, 1 - (u % 1.2) / 1.2), px - m.width / 2, py))
+                if act == "maju":
+                    a = ease(u / 0.6) * (1 - ease((u - end - 0.3) / 0.7)) if self.sc["id"] != "a03" else ease(u / 0.8)
+                    x += (W / 2 - x) * 0.18 * a; h *= 1 + 0.12 * a; feet += 30 * a
+                    if u < 0.8: feet -= abs(math.sin(u * 10)) * 15 * (1 - a)
+                if act == "tablet" and u < end + 0.6:
+                    tb = prop("tablet").copy(); d = ImageDraw.Draw(tb)
+                    for j in range(5):
+                        hb = 40 + 80 * abs(math.sin(t * 2 + j))
+                        d.rectangle((30 + j * 58, 210 - hb, 70 + j * 58, 210), fill=(150, 240, 255, 200))
+                    tb = scaled(with_alpha(tb, ease(u / 0.4)), z * 0.85)
+                    px, py = S(x + CH * 0.48, FLOOR - CH * 0.85)
+                    over.append((tb, px - tb.width / 2, py - tb.height / 2))
+                if act == "bekal" and u < end + 0.8:
+                    feet -= abs(math.sin(u * 8)) * 25
+                    b = scaled(prop("bekal"), z * 0.75 * ease_back(u / 0.4))
+                    px, py = S(x + CH * 0.42, FLOOR - CH * 0.82 - abs(math.sin(u * 8)) * 25)
+                    over.append((b, px - b.width / 2, py - b.height / 2))
+                if act == "lompat" and u < end + 0.6:
+                    v = u - k * 0.06
+                    j = math.sin(min(1, max(0, v) / 0.6) * math.pi) if 0 <= v < 0.6 else 0
+                    feet -= 140 * j; sq += 0.15 * j - (0.08 if 0.6 <= v < 0.75 else 0)
+                if act == "keluar":
+                    v = u - (end - 0.2) - (n - 1 - k) * 0.12
+                    if v > 0:
+                        x += 900 * v + 700 * v * v; ang -= 9; feet -= abs(math.sin(v * 16)) * 30
+                        if v < 1.4:
+                            for j in range(3):
+                                g = E.glow_dot(6, (230, 220, 200)); px2, py2 = S(x - 150 - j * 60, FLOOR - 15)
+                                over.append((with_alpha(g, 0.6), px2 - g.width / 2, py2 - g.height / 2))
+            draws.append((name, x, feet, h, ang, sq, bright))
+        if "zzz" in fx:
+            l = next(l for l in self.lines if "zzz" in l["o"].get("fx", []))
+            u = t - l["start"]
+            if u < l["dur"] + 0.6:
+                for j in range(3):
+                    v = (u * 0.8 + j / 3) % 1
+                    m = scaled(prop("z"), z * (0.5 + 0.5 * v)); px, py = S(self.x0["tiko"] + 140 + 70 * v + 20 * math.sin(v * 6), FLOOR - CH * 1.0 - 220 * v)
+                    over.append((with_alpha(m, 1 - v), px, py))
+        for name, x, feet, h, ang, sq, br in draws:
+            sp = spr(name, h * z, ang, sq, max(0.6, br))
+            px, py = S(x, feet)
+            if px + sp.width / 2 < -50 or px - sp.width / 2 > W + 50: continue
+            sh = E.glow_dot(30, (0, 0, 0))  # bayangan di lantai
+            fr.paste(sh.resize((int(sp.width * 0.9), int(60 * z))), (int(px - sp.width * 0.45), int(py - 35 * z)), sh.resize((int(sp.width * 0.9), int(60 * z))))
+            fr.paste(sp, (int(px - sp.width / 2), int(py - sp.height + (sp.height - h * z * (1 + sq)) * 0.5)), sp)
+        for o in over:
+            if o[0] == "beam":
+                d = ImageDraw.Draw(fr, "RGBA"); d.polygon(o[1], fill=(120, 255, 150, 60))
+            else:
+                im, px, py = o
+                fr.paste(im, (int(px), int(py)), im)
+        # subtitle
+        if al:
+            sh = E.bottom_shade(); fr.paste(sh, (0, H - sh.height), sh)
+            spk_code = al["sp"] if al["sp"] != "S" else "N"
+            st = E.subtitle_img(spk_code, al["text"] if al["sp"] != "S" else "SEMUA: " + al["text"])
+            fr.paste(st, ((W - st.width) // 2, H - st.height - 26), st)
+        # judul adegan di awal
+        if t < 2.6:
+            key = ("title", self.sc["id"])
+            if key not in _P:
+                tt = E.text_img(self.sc["title"], 58, fill=(255, 255, 255), stroke=6)
+                p = E.panel(tt.width + 80, tt.height + 40, col=(20, 20, 60), border=(120, 220, 255)); p.paste(tt, (40, 18), tt)
+                _P[key] = p
+            p = _P[key]; a = ease(t / 0.4) * (1 - ease((t - 2.1) / 0.5))
+            fr.paste(with_alpha(p, a), (60, 50 - int((1 - a) * 30)), with_alpha(p, a))
+        f = min(1, t / 0.5, (self.dur - t) / 0.5)
+        if f < 1: fr = Image.blend(Image.new("RGB", (W, H)), fr, max(0, f))
+        return fr
+
+
+# ------------------------------------------------------------------ audio
+def scene_audio(sc, lines, dur, path):
+    n = int(dur * A.SR); voice = np.zeros(n); sfx = np.zeros(n); duck = np.zeros(n)
+    if sc.get("intro_sfx"): A.add(sfx, A.SFX[sc["intro_sfx"]], 0.3)
+    for l in lines:
+        with wave.open(os.path.join(WORK, "voice", l["lid"] + ".wav")) as w:
+            a = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(np.float64) / 32768
+        A.add(voice, a, l["start"]); i0 = int(l["start"] * A.SR); duck[i0:i0 + len(a)] = 1
+        fx = l["o"].get("sfx")
+        if fx: A.add(sfx, A.SFX[fx], l["start"] - 0.15 + (l["dur"] - 1.2 if fx == "whoosh_late" else 0))
+        if "flicker" in l["o"].get("fx", []):
+            for k in range(4): A.add(sfx, 0.6 * A.SFX["flicker"], l["start"] + 0.8 + k * 1.6)
+    mus = A.music(sc.get("music", "happy"), dur)
+    k = int(0.3 * A.SR); c = np.cumsum(np.concatenate([[0], duck])); idx = np.arange(n)
+    dsm = (c[np.clip(idx + k // 2, 0, n)] - c[np.clip(idx - k // 2, 0, n)]) / k
+    fade = np.minimum(1, idx / (0.8 * A.SR)) * np.minimum(1, (n - idx) / (1.0 * A.SR))
+    mix = voice + mus[:n] * 0.6 * (1 - 0.55 * dsm) * fade + sfx * 0.6
+    mix = mix / (np.abs(mix).max() + 1e-9) * 0.95
+    raw = path + ".raw.wav"
+    with wave.open(raw, "w") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(A.SR); w.writeframes((mix * 32767).astype(np.int16).tobytes())
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", raw, "-af", "loudnorm=I=-16:TP=-1.5", "-ar", "44100", "-ac", "2", path], check=True)
+
+
+def render(sc):
+    s = Scene(sc); os.makedirs(OUT, exist_ok=True)
+    wavp = os.path.join(WORK, sc["id"] + ".wav"); scene_audio(sc, s.lines, s.dur, wavp)
+    out = os.path.join(OUT, sc["id"] + ".mp4")
+    p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
+                          "-i", wavp, "-c:v", "libx264", "-preset", "medium", "-crf", "19", "-pix_fmt", "yuv420p",
+                          "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", out], stdin=subprocess.PIPE)
+    for fi in range(round(s.dur * FPS)):
+        p.stdin.write(s.frame(fi / FPS).tobytes())
+    p.stdin.close(); p.wait()
+    return out, s.dur
+
+
+def render_chunk(args):
+    sc, a, b, out = args
+    s = Scene(sc); random.seed(a)
+    p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
+                          "-c:v", "libx264", "-preset", "medium", "-crf", "19", "-pix_fmt", "yuv420p", out], stdin=subprocess.PIPE)
+    for fi in range(a, b): p.stdin.write(s.frame(fi / FPS).tobytes())
+    p.stdin.close(); p.wait()
+    return out
+
+
+def render_parallel(sc, procs=4):
+    """render satu adegan dibagi ke beberapa core, lalu digabung dengan audionya"""
+    s = Scene(sc); os.makedirs(OUT, exist_ok=True); d = os.path.join(WORK, "chunks"); os.makedirs(d, exist_ok=True)
+    n = round(s.dur * FPS); step = math.ceil(n / procs)
+    jobs = [(sc, i, min(n, i + step), os.path.join(d, f"{sc['id']}_{i:05d}.mp4")) for i in range(0, n, step)]
+    with Pool(procs) as pool: parts = pool.map(render_chunk, jobs)
+    lst = os.path.join(d, sc["id"] + ".txt")
+    open(lst, "w").write("".join(f"file '{p}'\n" for p in parts))
+    wavp = os.path.join(WORK, sc["id"] + ".wav"); scene_audio(sc, s.lines, s.dur, wavp)
+    out = os.path.join(OUT, sc["id"] + ".mp4")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-i", wavp, "-c:v", "copy",
+                    "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", out], check=True)
+    return out, s.dur
+
+
+if __name__ == "__main__":
+    mode = sys.argv[1] if len(sys.argv) > 1 else "preview"
+    sel = sys.argv[2].split(",") if len(sys.argv) > 2 else [s["id"] for s in script.SCENES]
+    scenes = [s for s in script.SCENES if s["id"] in sel]
+    if mode == "preview":
+        d = os.path.join(WORK, "preview"); os.makedirs(d, exist_ok=True)
+        for sc in scenes:
+            s = Scene(sc)
+            for l in s.lines:
+                for f in (0.15, 0.6):
+                    t = l["start"] + l["dur"] * f
+                    s.frame(t).resize((640, 360)).save(os.path.join(d, f"{l['lid']}_{int(f * 100)}.jpg"), quality=85)
+            print(sc["id"], "durasi", round(s.dur, 1))
+    else:
+        outs = []
+        for sc in scenes:
+            o, dur = render_parallel(sc); outs.append(o); print("selesai", o, round(dur, 1), flush=True)
+        if len(outs) > 1:
+            lst = os.path.join(WORK, "gabung.txt"); open(lst, "w").write("".join(f"file '{o}'\n" for o in outs))
+            g = os.path.join(OUT, "gabungan_" + "_".join(s["id"] for s in scenes) + ".mp4")
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", g], check=True)
+            print("gabungan", g)

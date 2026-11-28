@@ -1,0 +1,99 @@
+"""Musik orisinal (sintesis) dan efek suara untuk animasi per adegan."""
+import numpy as np
+
+SR = 44100
+rng = np.random.default_rng(7)
+CH = {"C": [60, 64, 67], "G": [55, 59, 62], "Am": [57, 60, 64], "F": [53, 57, 60], "Dm": [50, 53, 57], "E": [52, 56, 59]}
+
+
+def note(m): return 440 * 2 ** ((m - 69) / 12)
+
+
+def add(buf, x, t):
+    i = int(t * SR)
+    if i >= len(buf) or i + len(x) <= 0: return
+    j = min(len(buf), i + len(x)); buf[max(i, 0):j] += x[max(0, -i):j - i]
+
+
+def tone(f, dur, decay=6.0, harm=(1, .3, .1), attack=0.005):
+    t = np.arange(int(dur * SR)) / SR
+    y = sum(a * np.sin(2 * np.pi * f * (k + 1) * t) for k, a in enumerate(harm))
+    return y * np.exp(-t * decay) * np.minimum(1, t / attack)
+
+
+def pad(freqs, dur):
+    t = np.arange(int(dur * SR)) / SR
+    y = sum(np.sin(2 * np.pi * f * t) + 0.25 * np.sin(2 * np.pi * f * 2.003 * t) for f in freqs) / len(freqs)
+    return y * np.minimum(1, t / 0.4) * np.minimum(1, (dur - t) / 0.4)
+
+
+def music(mood, dur):
+    n = int(dur * SR) + SR; buf = np.zeros(n)
+    if mood == "happy": bpm, prog = 112, ["C", "G", "Am", "F"]
+    elif mood == "mystery": bpm, prog = 84, ["Am", "F", "Dm", "E"]
+    else: bpm, prog = 88, ["F", "C", "Am", "G"]
+    beat = 60 / bpm; bar = 4 * beat
+    for b in range(int(dur / bar) + 2):
+        c = CH[prog[b % 4]]; t0 = b * bar
+        add(buf, 0.10 * pad([note(m) for m in c] + [note(c[0] - 12)], bar + 0.4), t0)
+        if mood == "happy":
+            for k in range(8):
+                add(buf, 0.07 * tone(note(c[k % 3] + 12 + (12 if k in (3, 7) else 0)), 0.35, 9, (1, .4, .15, .05)), t0 + k * beat / 2)
+            for k in range(4):
+                add(buf, 0.12 * tone(note(c[0] - 24), 0.4, 7, (1, .5)), t0 + k * beat)
+                if k % 2:
+                    m = int(0.05 * SR); add(buf, 0.025 * rng.standard_normal(m) * np.exp(-np.arange(m) / SR * 80), t0 + k * beat)
+        elif mood == "mystery":
+            for k in (0, 1.5, 2.5):
+                add(buf, 0.06 * tone(note(c[int(k * 2) % 3] + 24), 1.4, 2.5, (1, 0, .35, 0, .2)), t0 + k * beat)
+            add(buf, 0.10 * tone(note(c[0] - 24), bar, 0.6, (1, .3)), t0)
+            for k in range(4):  # detak pelan, memberi rasa tegang
+                add(buf, 0.08 * tone(note(c[0] - 12), 0.25, 14, (1, .5)), t0 + k * beat)
+        else:
+            for k in range(4):
+                add(buf, 0.06 * tone(note(c[(k * 2) % 3] + 24), 1.2, 3, (1, 0, .3, 0, .15)), t0 + k * beat)
+    return buf[:int(dur * SR)]
+
+
+def sweep(f0, f1, dur, amp=0.5, noise=0.0):
+    t = np.arange(int(dur * SR)) / SR
+    f = f0 * (f1 / f0) ** (t / dur); ph = 2 * np.pi * np.cumsum(f) / SR
+    y = np.sin(ph) + 0.3 * np.sin(2 * ph)
+    if noise: y += noise * rng.standard_normal(len(t))
+    return amp * y * np.minimum(1, t / 0.02) * np.minimum(1, (dur - t) / 0.1)
+
+
+def nburst(dur, decay):
+    x = rng.standard_normal(int(dur * SR)); t = np.arange(len(x)) / SR
+    k = 30; x = np.convolve(x, np.ones(k) / k, mode="same") * 4
+    return x * np.exp(-t * decay)
+
+
+def chime(notes, step=0.09, amp=0.3):
+    out = np.zeros(int((len(notes) * step + 1.2) * SR))
+    for k, m in enumerate(notes):
+        x = tone(note(m), 1.0, 4, (1, 0, .4, 0, .2)); i = int(k * step * SR); out[i:i + len(x)] += amp * x
+    return out
+
+
+def beeps(n, gap, f=1500, amp=0.25):
+    out = np.zeros(int((n * gap + 0.3) * SR))
+    for k in range(n): add(out, amp * tone(f, 0.16, 12, (1, .2)), k * gap)
+    return out
+
+
+t_ = np.arange(int(0.6 * SR)) / SR
+SFX = {
+    "beep3": beeps(3, 0.45, 1700, 0.3),
+    "powerdown": sweep(700, 50, 1.6, 0.45, 0.05),
+    "flicker": np.concatenate([0.2 * np.sign(np.sin(2 * np.pi * 120 * np.arange(int(0.1 * SR)) / SR)) * (k % 2) for k in range(8)]),
+    "kaget": np.concatenate([sweep(300, 1400, 0.25, 0.35), np.zeros(int(0.05 * SR))]),
+    "scan": np.concatenate([sweep(500, 2000, 0.4, 0.2), beeps(4, 0.25, 2200, 0.15)]),
+    "holo": np.concatenate([sweep(150, 1200, 0.9, 0.25, 0.02), chime([84, 88, 91], 0.07, 0.25)]),
+    "holo_small": chime([88, 91, 96], 0.06, 0.2),
+    "gadget": np.concatenate([sweep(400, 1600, 0.3, 0.25), chime([84, 88, 91, 96], 0.06, 0.3)]),
+    "pop": 0.4 * tone(900, 0.15, 30, (1, .5)) + 0.3 * np.pad(tone(1400, 0.12, 30, (1,)), (int(0.03 * SR), 0))[:int(0.15 * SR)],
+    "boing": 0.45 * np.sin(2 * np.pi * np.cumsum(300 * (1 + 1.5 * t_ / 0.6) * (1 + 0.12 * np.sin(2 * np.pi * 16 * t_))) / SR) * np.exp(-t_ * 4),
+    "whoosh": 0.5 * nburst(0.7, 5),
+    "whoosh_late": np.concatenate([np.zeros(int(1.4 * SR)), 0.6 * nburst(0.8, 4)]),
+}

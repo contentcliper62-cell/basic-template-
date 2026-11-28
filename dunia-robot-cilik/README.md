@@ -69,6 +69,25 @@ Untuk cek cepat tanpa render penuh, jalankan `EP=ep01 ./venv/bin/python render.p
 6. **Revisi**: ubah naskah atau efek, lalu render ulang adegan tertentu saja dengan `render.py all s03,s05`.
 7. **Promosi**: Short dengan hook (`shorts.py`), thumbnail, judul, caption, hashtag.
 
+## Animasi per adegan (robot bergerak) — `adegan.py`
+
+Mesin kedua untuk naskah yang dikerjakan **per adegan**. Robot bergerak (condong ke lawan bicara, kaget, tertawa, melompat, berlari keluar), kamera berpindah (wide, close-up, two-shot), dan ada properti (alat pemindai, tablet, bekal, hologram).
+
+```bash
+EP=ep01_asli ./venv/bin/python voices_local.py     # suara gratis (Piper, Bahasa Indonesia)
+EP=ep01_asli ./venv/bin/python adegan.py preview   # storyboard: work/ep01_asli/preview/
+EP=ep01_asli ./venv/bin/python adegan.py render    # video: output/ep01_asli/<adegan>.mp4
+```
+
+Arahan per dialog ditulis di naskah (`episodes/ep01_asli/script.py`):
+
+- `cam`: `wide`, `close:lumo`, `medium:zetta`, `two:bimo,tiko`
+- `act`: `kaget`, `scan`, `pikir`, `lucu`, `tawa`, `maju`, `alat`, `tablet`, `bekal`, `lompat`, `keluar`
+- `fx`: `flicker`, `zzz`
+- `sfx`: efek suara dari `audiolib.py`
+
+Suara: `voices_local.py` memakai Piper (gratis, offline). Kalau ada file suara sendiri di `episodes/<EP>/voice_src/<id>.mp3`, misalnya hasil unduhan dari situs ElevenLabs, file itu yang dipakai. Contoh nama file: `a03_01.mp3` untuk dialog ke-1 Adegan 3.
+
 ## Catatan teknis
 
 - Efek khusus di `render.py` (bayangan monster, Tiko tercebur, lampu surya, dan lainnya) dan segmen Short di `shorts.py` masih ditulis untuk adegan Episode 1. Untuk episode baru, efeknya perlu dibuat umum berdasarkan nama aksi (`act`) atau ditambah sesuai naskah baru.
