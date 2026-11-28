@@ -14,8 +14,21 @@ from PIL import Image, ImageDraw, ImageFilter
 import engine as E
 from config import ROOT, WORK, OUT, script
 import audiolib as A
+import motion as M
 
 W, H, FPS = 1920, 1080, 24
+
+
+def first_lines():
+    seen = {}
+    for sc in script.SCENES:
+        for k, (sp, text, o) in enumerate(sc["lines"], 1):
+            n = E.SPK.get(sp)
+            if n and n not in seen: seen[n] = f"{sc['id']}_{k:02d}"
+    return set(seen.values())
+
+
+FIRST = first_lines()
 FLOOR = 0.965 * H
 CH = 0.50 * H
 POS = {4: [0.2, 0.4, 0.6, 0.8], 5: [0.13, 0.30, 0.47, 0.64, 0.83]}
@@ -164,6 +177,16 @@ class Scene:
         self.cast = sc["cast"]; pos = POS[len(self.cast)]
         self.x0 = {n: pos[i] * W for i, n in enumerate(self.cast)}
         self.big = E.bg_big(sc["bg"])
+        self.comics = []  # (waktu, kata, warna, nama_robot_atau_None)
+        if sc.get("intro_sfx"):
+            for w, off, c in M.COMIC.get(sc["intro_sfx"], []): self.comics.append((0.3 + off, w, c, None))
+        for l in self.lines:
+            fx = l["o"].get("sfx"); who = E.SPK.get(l["sp"])
+            at = l["start"] - 0.15 + (l["dur"] - 1.2 if fx == "whoosh_late" else 0)
+            for w, off, c in M.COMIC.get(fx, []): self.comics.append((at + off, w, c, who))
+            if "flicker" in l["o"].get("fx", []):
+                for k in range(4):
+                    for w, off, c in M.COMIC["flicker"]: self.comics.append((l["start"] + 0.8 + k * 1.6 + off, w, c, None))
         if sc.get("grade") == "dusk":
             a = np.asarray(self.big).astype(np.float32) * np.array([0.95, 0.78, 0.72]) * 0.78
             self.big = Image.fromarray(a.clip(0, 255).astype(np.uint8))
@@ -202,6 +225,7 @@ class Scene:
         return out
 
     def frame(self, t):
+        self._flash = 0
         cx, cy, z = self.camera(t)
         box = (cx - W / 2 / z + 96, cy - H / 2 / z + 54, cx + W / 2 / z + 96, cy + H / 2 / z + 54)
         fr = self.big.resize((W, H), Image.BILINEAR, box=box)
@@ -244,6 +268,7 @@ class Scene:
                     j = math.sin(min(1, u / 0.55) * math.pi) if u < 0.55 else 0
                     feet -= 90 * j; sq += 0.12 * j; x -= 40 * ease(u / 0.3)
                     if u < 0.4: x += 8 * math.sin(t * 80)
+                    if 0 <= u < 0.12: self._flash = 0.35
                     m = scaled(prop("excl"), z * ease_back(u / 0.35)); px, py = S(x + 70, FLOOR - CH * 1.12)
                     over.append((m, px - m.width / 2, py - m.height / 2 + 10 * math.sin(t * 10)))
                 elif act == "kaget":
@@ -322,17 +347,43 @@ class Scene:
             sh = E.glow_dot(30, (0, 0, 0))  # bayangan di lantai
             fr.paste(sh.resize((int(sp.width * 0.9), int(60 * z))), (int(px - sp.width * 0.45), int(py - 35 * z)), sh.resize((int(sp.width * 0.9), int(60 * z))))
             fr.paste(sp, (int(px - sp.width / 2), int(py - sp.height + (sp.height - h * z * (1 + sq)) * 0.5)), sp)
+        heads = {nm: S(x, feet - h * 1.0) for nm, x, feet, h, *_ in draws}
+        for nm, x, feet, h, *_ in draws:
+            for act, u, l in self.acts(nm, t):
+                if act == "kaget" and u < 0.45:
+                    hx, hy = heads[nm]; M.speed_radial(fr, hx, hy + 60 * z, u / 0.45)
+                if act == "keluar":
+                    v = u - (l["end"] - l["start"] - 0.2)
+                    if v > 0:
+                        px, py = S(x, feet)
+                        if -200 < px < W + 600: M.speed_streaks(fr, px - h * z * 0.25, py - h * z * 0.9, py - h * z * 0.1, t)
+                if act == "lompat" and 0 <= u < 0.5:
+                    px, py = S(x, feet)
+                    d = ImageDraw.Draw(fr, "RGBA")
+                    for j in range(5):
+                        lx = px - 90 * z + j * 45 * z
+                        d.line((lx, py + 10, lx, py + 10 + 70 * z * (1 - u / 0.5)), fill=(255, 255, 255, int(200 * (1 - u / 0.5))), width=6)
         for o in over:
             if o[0] == "beam":
                 d = ImageDraw.Draw(fr, "RGBA"); d.polygon(o[1], fill=(120, 255, 150, 60))
             else:
                 im, px, py = o
                 fr.paste(im, (int(px), int(py)), im)
-        # subtitle
+        # teks efek suara komik
+        for k, (at, w, c, who) in enumerate(self.comics):
+            u = t - at
+            if 0 <= u <= 1.1:
+                if who in heads: cxw, cyw = heads[who]; cxw += 230 * (1 if cxw < W * 0.7 else -1); cyw -= 30
+                else: cxw, cyw = (W * (0.72 + 0.08 * (k % 3)), H * (0.2 + 0.06 * (k % 2)))
+                M.draw_comic(fr, w, c, u, min(max(cxw, 260), W - 260), min(max(cyw, 140), H - 420), rot=-8 if k % 2 else 7)
+        # label nama saat robot pertama kali bicara
+        for l in self.lines:
+            if l["lid"] in FIRST:
+                M.lower_third(fr, E.SPK[l["sp"]], t - l["start"] + 0.1)
+        # subtitle karaoke
         if al:
             sh = E.bottom_shade(); fr.paste(sh, (0, H - sh.height), sh)
-            spk_code = al["sp"] if al["sp"] != "S" else "N"
-            st = E.subtitle_img(spk_code, al["text"] if al["sp"] != "S" else "SEMUA: " + al["text"])
+            st = M.karaoke(al, t)
             fr.paste(st, ((W - st.width) // 2, H - st.height - 26), st)
         # judul adegan di awal
         if t < 2.6:
@@ -343,15 +394,15 @@ class Scene:
                 _P[key] = p
             p = _P[key]; a = ease(t / 0.4) * (1 - ease((t - 2.1) / 0.5))
             fr.paste(with_alpha(p, a), (60, 50 - int((1 - a) * 30)), with_alpha(p, a))
-        f = min(1, t / 0.5, (self.dur - t) / 0.5)
-        if f < 1: fr = Image.blend(Image.new("RGB", (W, H)), fr, max(0, f))
-        return fr
+        if self._flash: fr = Image.blend(fr, Image.new("RGB", (W, H), (255, 255, 255)), self._flash)
+        return M.iris(fr, t, self.dur, col_seed=int(self.sc["id"][-1]))
 
 
 # ------------------------------------------------------------------ audio
 def scene_audio(sc, lines, dur, path):
     n = int(dur * A.SR); voice = np.zeros(n); sfx = np.zeros(n); duck = np.zeros(n)
     if sc.get("intro_sfx"): A.add(sfx, A.SFX[sc["intro_sfx"]], 0.3)
+    A.add(sfx, 0.7 * A.SFX["whoosh"], 0.0); A.add(sfx, 0.7 * A.SFX["whoosh"], dur - 0.75)
     for l in lines:
         with wave.open(os.path.join(WORK, "voice", l["lid"] + ".wav")) as w:
             a = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(np.float64) / 32768

@@ -88,6 +88,24 @@ Arahan per dialog ditulis di naskah (`episodes/ep01_asli/script.py`):
 
 Suara: `voices_local.py` memakai Piper (gratis, offline). Kalau ada file suara sendiri di `episodes/<EP>/voice_src/<id>.mp3`, misalnya hasil unduhan dari situs ElevenLabs, file itu yang dipakai. Contoh nama file: `a03_01.mp3` untuk dialog ke-1 Adegan 3.
 
+## Paket motion graphic — `motion.py`
+
+Dipakai otomatis oleh `adegan.py`:
+
+1. **Intro channel** 7 detik: logo jatuh memantul dengan kilau, keempat robot muncul bergantian, dan jingle. (`motion.py intro`)
+2. **Transisi iris**: lingkaran dengan cincin warna robot yang membuka dan menutup setiap adegan.
+3. **Teks efek suara gaya komik** (BIP!, DEG!, BOING!, WUSSH!), muncul otomatis dari `sfx`. Daftarnya ada di `COMIC`.
+4. **Label nama** (lower third) saat robot pertama kali bicara.
+5. **Subtitle karaoke**: kata yang sedang diucapkan disorot kuning.
+6. **End screen** 20 detik dengan kotak "Tonton episode berikutnya" dan lingkaran subscribe, sesuai posisi elemen end screen YouTube. (`motion.py endscreen`)
+7. **Garis kecepatan** saat kaget, melompat, dan berlari.
+
+Merakit intro, adegan, dan end screen menjadi satu video:
+
+```bash
+EP=ep01_asli ./venv/bin/python motion.py rakit a03,a04
+```
+
 ## Catatan teknis
 
 - Efek khusus di `render.py` (bayangan monster, Tiko tercebur, lampu surya, dan lainnya) dan segmen Short di `shorts.py` masih ditulis untuk adegan Episode 1. Untuk episode baru, efeknya perlu dibuat umum berdasarkan nama aksi (`act`) atau ditambah sesuai naskah baru.
