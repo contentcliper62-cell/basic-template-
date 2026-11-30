@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 export EP="${1:-ep01}"
 PY="${PY:-python3}"
 $PY prepare.py
-$PY render.py all
+$PY render.py all ${SCENES:-}
 $PY audio.py
 W="work/$EP"; O="output/$EP"; mkdir -p "$O"
 ffmpeg -v error -y -i "$W/mix_raw.wav" -af loudnorm=I=-16:TP=-1.5:LRA=11 -ar 44100 -ac 2 "$W/mix.wav"
