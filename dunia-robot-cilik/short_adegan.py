@@ -134,4 +134,7 @@ if __name__ == "__main__":
         subprocess.run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", f"{fl}concat=n={len(res)}:v=1:a=1[v][a];[a]loudnorm=I=-14:TP=-1.5[a2]",
                         "-map", "[v]", "-map", "[a2]", "-c:v", "libx264", "-preset", "medium", "-crf", "19", "-pix_fmt", "yuv420p",
                         "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-movflags", "+faststart", out], check=True)
+        # gambar sampul 9:16 (pilih sebagai thumbnail Short untuk CTR lebih tinggi)
+        seg = segs[0]; sc0 = G.Scene(SC[seg[1]]); sc0.ui = False; t0, t1 = window(seg, sc0)
+        vframe(seg[0], sc0, t0 + min(1.0, (t1 - t0) * 0.5), 1.0, t1 - t0).save(out.replace(".mp4", "_sampul.jpg"), quality=92)
         print(out, round(sum(d for _, d in res), 1))

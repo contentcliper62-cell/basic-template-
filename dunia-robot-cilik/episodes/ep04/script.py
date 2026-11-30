@@ -120,3 +120,54 @@ SCENES = [
         ("S", "Dadaaaah!", dict(cam="wide", act={"all": "lompat"}, sfx="dadah", logo=True, hold=3.5)),
     ]),
 ]
+
+# ---------------- YouTube Shorts (9:16) dengan hook kuat untuk CTR tinggi
+CAP = "Episode 4: Tiko dan Mesin Pembuat Bola"
+SHORT = dict(  # 1. kekacauan: taman penuh bola
+    hook=("TAMAN JADI", "PENUH BOLA?!"),
+    bridge=("Kok bisa begitu?", "Yuk, lihat dari awal!"),
+    cta=("Bagaimana cara menghentikannya?", "Tonton episode lengkapnya!"),
+    caption=CAP,
+    segs=[
+        ("hook", "a05", 2, 2, -0.2, 0.6),     # Tiko panik: "Bola-bolanya tidak berhenti!"
+        ("bridge", "a02", 1, 1, 0.0, 2.5),    # Tiko berjalan di taman
+        ("main", "a02", 2, 3, -0.2, 0.3),     # "Eh? Mesin apa ini?" / gambar bola
+        ("main", "a03", 3, 4, -0.2, 0.5),     # KLIK! -> mesin hidup
+        ("main", "a04", 1, 2, -0.2, 0.3),     # bola pertama + "Hahaha!"
+        ("main", "a05", 4, 4, -0.2, 0.4),     # "Oh tidak! Taman jadi penuh bola!"
+        ("cta", "a06", 1, 1, -0.2, 2.6),      # Bimo datang: "Tiko! Apa yang terjadi?" + subscribe
+    ],
+)
+SHORTS = {
+    "tombol": dict(  # 2. rasa penasaran: tombol yang tidak boleh ditekan
+        hook=("JANGAN TEKAN", "TOMBOL INI!"),
+        bridge=("Tiko tidak membaca petunjuk...", "Lihat apa yang terjadi!"),
+        cta=("Selalu baca petunjuk, ya!", "Tonton episode lengkapnya!"),
+        caption=CAP,
+        segs=[
+            ("hook", "a03", 3, 3, -0.2, 0.4),     # Tiko menekan tombol: KLIK!
+            ("bridge", "a03", 2, 2, 0.0, 2.5),    # papan petunjuk disorot
+            ("main", "a03", 4, 4, -0.2, 0.4),     # WUUUNG! mesin hidup
+            ("main", "a04", 4, 4, -0.2, 0.3),     # mencoba tombol lainnya
+            ("main", "a05", 1, 2, -0.2, 0.4),     # bola semakin banyak, tidak berhenti
+            ("main", "a07", 2, 2, -0.2, 0.3),     # panel petunjuk: mode permainan
+            ("main", "a07", 4, 5, -0.2, 0.3),     # "Maaf, aku terlalu terburu-buru" / belajar dari kesalahan
+            ("cta", "a11", 7, 8, -0.2, 2.4),      # "harus membaca petunjuk!" + "Hahaha!" + subscribe
+        ],
+    ),
+    "pilah": dict(  # 3. memuaskan & edukasi warna: membereskan ratusan bola
+        hook=("AYO PILAH BOLA", "SESUAI WARNA!"),
+        bridge=("Taman penuh ratusan bola!", "Bisakah mereka membereskannya?"),
+        cta=("Kerja sama itu hebat!", "Tonton episode lengkapnya!"),
+        caption=CAP,
+        segs=[
+            ("hook", "a09", 2, 2, -0.2, 0.5),     # Tiko: merah ke keranjang merah, kuning ke kuning
+            ("bridge", "a06", 1, 1, 0.0, 2.5),    # taman penuh bola
+            ("main", "a08", 6, 6, -0.2, 0.4),     # "Siap!"
+            ("main", "a09", 3, 4, -0.2, 0.3),     # mengelompokkan berdasarkan warna, "Sedikit lagi!"
+            ("main", "a10", 1, 2, -0.2, 0.3),     # mesin berhenti, "Hore!"
+            ("main", "a11", 1, 1, -0.2, 0.3),     # taman kembali rapi
+            ("cta", "a11", 8, 8, -0.2, 2.6),      # "Hahaha! Benar sekali!" + subscribe
+        ],
+    ),
+}
