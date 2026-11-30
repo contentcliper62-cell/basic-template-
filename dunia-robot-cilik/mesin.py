@@ -128,8 +128,9 @@ class BallSim:
         """kumpul 0..1: bagian bola yang sudah dikumpulkan (hilang dengan efek mengecil)."""
         for b in self.balls:
             if b["t0"] > t: continue
-            if b["t0"] < 0 or t - b["t0"] >= len(b["path"]) / FPS: x, y = b["rest"]
-            else: x, y = b["path"][int((t - b["t0"]) * FPS)]
+            i = int((t - b["t0"]) * FPS)
+            if b["t0"] < 0 or i >= len(b["path"]): x, y = b["rest"]
+            else: x, y = b["path"][i]
             if (y < split) != back: continue
             s = 1.0
             if kumpul > b["rank"]:
