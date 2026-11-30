@@ -149,12 +149,13 @@ def keranjang(fr, S, z, x, y, col, isi):
         for k in range(1, 5): d.line((10 + k * 40, 40, 35 + k * 30, 165), fill=tuple(int(c * 0.7) for c in col), width=5)
         d.rounded_rectangle((0, 28, 220, 52), 10, fill=tuple(int(c * 0.8) for c in col), outline=(255, 255, 255), width=3)
         _C[key] = im
-    im = _C[key].copy()
-    if isi > 0.02:
+    im = Image.new("RGBA", (220, 240), (0, 0, 0, 0))
+    if isi > 0.02:  # tumpukan bola menyembul di atas bibir keranjang
         rnd = random.Random(sum(col)); n = int(14 * isi)
         for k in range(n):
-            b = ball(col, 22); bx = 30 + (k % 5) * 34 + rnd.uniform(-5, 5); by = 35 - (k // 5) * 26
+            b = ball(col, 22); bx = 25 + (k % 5) * 34 + rnd.uniform(-5, 5); by = 88 - (k // 5) * 24 - (12 if k % 5 in (1, 3) else 0)
             im.alpha_composite(b, (int(bx), int(by)))
+    im.alpha_composite(_C[key], (0, 70))
     im = scaled(im, z * 0.9); px, py = S(x, y)
     fr.paste(im, (int(px - im.width / 2), int(py - im.height)), im)
 
