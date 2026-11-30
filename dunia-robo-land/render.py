@@ -431,7 +431,7 @@ def render_frame(sid, tl, t, idx):
             lg = logo_img(); sc = max(0.05, u)
             lg2 = lg.resize((int(lg.width * sc), int(lg.height * sc)), Image.BILINEAR)
             paste(fr, lg2, (W - lg2.width) / 2, 190 - lg2.height / 2)
-            sl = _cache.get("slogan") or _cache.setdefault("slogan", text_img("Belajar, Bermain, dan Bertualang Bersama Robot Cilik!", 58, fill=(255, 255, 255)))
+            sl = _cache.get("slogan") or _cache.setdefault("slogan", text_img("Belajar, Bermain, dan Bertualang di Dunia Robo Land!", 58, fill=(255, 255, 255)))
             if t > lo["start"] + 0.5: paste(fr, sl, (W - sl.width) / 2, 310)
             if t > lo["end"] + 0.5:
                 bye = _cache.get("bye") or _cache.setdefault("bye", text_img("Sampai jumpa di episode berikutnya!", 64, fill=(255, 220, 90)))

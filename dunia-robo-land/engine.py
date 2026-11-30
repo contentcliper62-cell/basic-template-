@@ -1,4 +1,4 @@
-"""Dunia Robot Cilik - render engine (timeline, sprites, frames)."""
+"""Dunia Robo Land - render engine (timeline, sprites, frames)."""
 import math, os, random, wave, json, subprocess
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
@@ -265,7 +265,7 @@ def panel(w, h, col=(20, 30, 60), border=(120, 220, 255), alpha=215, r=34):
 def logo_img():
     key = "logo"
     if key in _cache: return _cache[key]
-    parts = [("DUNIA ", (90, 230, 255)), ("ROBOT ", (255, 210, 60)), ("CILIK", (255, 110, 200))]
+    parts = [("DUNIA ", (90, 230, 255)), ("ROBO ", (255, 210, 60)), ("LAND", (255, 110, 200))]
     f = font(150); d0 = ImageDraw.Draw(Image.new("L", (1, 1)))
     tw = sum(d0.textlength(t, font=f) for t, _ in parts)
     im = Image.new("RGBA", (int(tw) + 80, 230), (0, 0, 0, 0)); d = ImageDraw.Draw(im)

@@ -1,4 +1,4 @@
-# Dunia Robot Cilik - Episode 2: Penemuan Kendaraan Terbang (naskah pemilik channel)
+# Dunia Robo Land - Episode 2: Penemuan Kendaraan Terbang (naskah pemilik channel)
 # Format sama dengan episodes/ep01_asli/script.py, ditambah:
 #   flyer : kendaraan ROBO FLYER X1 di adegan. mode "dibangun" | "parkir" | "naik" (robot duduk di dalam)
 #           x, ground (posisi kaki landasan), scale, riders, dan keadaan awal (dx, dy, ang, eng, wob, bob, build)

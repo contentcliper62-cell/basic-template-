@@ -1,4 +1,4 @@
-"""ROBO FLYER X1: kendaraan terbang tim Dunia Robot Cilik (digambar dengan kode).
+"""ROBO FLYER X1: kendaraan terbang tim Dunia Robo Land (digambar dengan kode).
 
 Tampak samping menghadap kanan. Dua lapisan:
   belakang : kursi, sayap energi, api mesin   (digambar sebelum robot)

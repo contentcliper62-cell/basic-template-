@@ -790,7 +790,7 @@ class Scene:
             u = ease_back((t - lg_line["start"]) / 0.6); lg = scaled(M.logo_shine(t, lg_line["start"] + 0.8), max(0.05, u))
             fr.paste(lg, ((W - lg.width) // 2, int(180 - lg.height / 2)), lg)
             if t > lg_line["start"] + 0.5:
-                sl = _P.get("slogan") or _P.setdefault("slogan", E.text_img("Belajar, Bermain, dan Bertualang Bersama Robot Cilik!", 56, fill=(255, 255, 255)))
+                sl = _P.get("slogan") or _P.setdefault("slogan", E.text_img("Belajar, Bermain, dan Bertualang di Dunia Robo Land!", 56, fill=(255, 255, 255)))
                 fr.paste(sl, ((W - sl.width) // 2, 300), sl)
         # subtitle karaoke
         if al and self.ui:

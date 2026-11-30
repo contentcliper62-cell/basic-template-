@@ -1,4 +1,4 @@
-"""Paket motion graphic Dunia Robot Cilik.
+"""Paket motion graphic Dunia Robo Land.
 
 Isi:
   1. intro channel (7 detik)          -> render_intro()
@@ -317,7 +317,7 @@ def intro_frame(t):
         u = t - 2.9; y = -200 + (0.2 * H + 200) * bounce(u / 0.9)
         lg = logo_shine(t, 4.0); put(fr, lg, W / 2, y)
     if t > 4.3:
-        sl = _C.get("islogan") or _C.setdefault("islogan", E.text_img("Belajar, Bermain, dan Bertualang Bersama Robot Cilik!", 54, fill=(255, 255, 255)))
+        sl = _C.get("islogan") or _C.setdefault("islogan", E.text_img("Belajar, Bermain, dan Bertualang di Dunia Robo Land!", 54, fill=(255, 255, 255)))
         put(fr, alpha(sl, ease((t - 4.3) / 0.5)), W / 2, 0.2 * H + 150)
     return iris(fr, t, INTRO_DUR, 1, d_in=0.5, d_out=0.6)
 

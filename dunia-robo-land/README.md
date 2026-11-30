@@ -1,8 +1,8 @@
-# Dunia Robot Cilik 🤖
+# Dunia Robo Land 🤖
 
-Program untuk membuat video animasi channel **Dunia Robot Cilik**, yaitu episode 16:9 dan Shorts 9:16, dari naskah, gambar karakter, latar, dan suara.
+Program untuk membuat video animasi channel **Dunia Robo Land**, yaitu episode 16:9 dan Shorts 9:16, dari naskah, gambar karakter, latar, dan suara.
 
-> *Belajar, Bermain, dan Bertualang Bersama Robot Cilik!*
+> *Belajar, Bermain, dan Bertualang di Dunia Robo Land!*
 
 Bible channel (misi, karakter, standar produksi) ada di [`BIBLE_CHANNEL.txt`](BIBLE_CHANNEL.txt).
 
@@ -19,7 +19,7 @@ Bible channel (misi, karakter, standar produksi) ada di [`BIBLE_CHANNEL.txt`](BI
 ## Struktur folder
 
 ```
-dunia-robot-cilik/
+dunia-robo-land/
 ├── BIBLE_CHANNEL.txt        identitas channel dan standar produksi
 ├── assets/
 │   ├── chars/               karakter tanpa latar (PNG transparan)

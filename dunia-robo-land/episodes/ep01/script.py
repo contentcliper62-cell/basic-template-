@@ -1,4 +1,4 @@
-# Dunia Robot Cilik - Episode 1: Kristal Energi yang Hilang
+# Dunia Robo Land - Episode 1: Kristal Energi yang Hilang
 # Speaker: N=Narator, B=Bimo, L=Lumo, T=Tiko, Z=Zetta, P=Pipo
 # Each line: (speaker, text, opts). opts keys: sfx, act, pre (pause before, seconds)
 
@@ -106,7 +106,7 @@ SCENES = [
              ("N", "Berkata jujur itu berani, dan tidak mudah menyerah membawa kita pada keberhasilan.", {"card": "Jujur itu berani & jangan mudah menyerah"}),
              ("N", "Kita juga belajar bahwa cahaya matahari bisa diubah menjadi energi listrik!", {"card": "Cahaya matahari bisa menjadi energi listrik"}),
              ("B", "Sampai jumpa di petualangan berikutnya!", {"act": "cheer"}),
-             ("N", "Dunia Robot Cilik. Belajar, Bermain, dan Bertualang Bersama Robot Cilik!", {"act": "outro"}),
+             ("N", "Belajar, Bermain, dan Bertualang di Dunia Robo Land!", {"act": "outro"}),
          ]),
 ]
 

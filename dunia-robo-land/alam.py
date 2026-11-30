@@ -1,4 +1,4 @@
-"""Efek alam untuk Dunia Robot Cilik (Episode 3: Misteri Hutan Ajaib).
+"""Efek alam untuk Dunia Robo Land (Episode 3: Misteri Hutan Ajaib).
 
 sungai(), batu_energi(), bunga(), hewan(), daun(), gelombang(), holo_hutan(), panel_peringatan()
 Semua fungsi menggambar langsung ke frame dalam koordinat layar; S(wx, wy) mengubah koordinat dunia -> layar, z = zoom kamera.

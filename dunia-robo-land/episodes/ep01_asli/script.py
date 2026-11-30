@@ -1,4 +1,4 @@
-# Dunia Robot Cilik - Episode 1 (naskah asli pemilik channel), dikerjakan per adegan.
+# Dunia Robo Land - Episode 1 (naskah asli pemilik channel), dikerjakan per adegan.
 # Pembicara: N=Narator, B=Bimo, L=Lumo, T=Tiko, Z=Zetta, P=Pipo, S=Semua
 # Arahan per dialog (dict):
 #   cam  : "wide" | "close:<robot>" | "medium:<robot>" | "two:<robot>,<robot>"

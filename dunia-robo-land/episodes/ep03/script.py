@@ -1,4 +1,4 @@
-# Dunia Robot Cilik - Episode 3: Misteri Hutan Ajaib (naskah pemilik channel)
+# Dunia Robo Land - Episode 3: Misteri Hutan Ajaib (naskah pemilik channel)
 # Efek alam (alam.py):
 #   grade="redup"  hutan gelap kebiruan; dialog dengan fx "pulih" membuatnya terang kembali
 #   sungai=0..1 (kilau), tanaman=(x, y), bunga="mekar"|"pulih", hewan=True

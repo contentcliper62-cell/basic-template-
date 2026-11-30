@@ -119,7 +119,7 @@ def vframe(kind, sid, t, gt, k):
             sb = sub_button(); u = ease_out_back((t - lt["end"] - 0.2) / 0.5); s = max(0.05, u)
             sb2 = sb.resize((int(sb.width * s), int(sb.height * s)), Image.BILINEAR)
             paste(fr, sb2, (VW - sb2.width) / 2, 1560 + (sb.height - sb2.height) / 2)
-            bye = bigtext("bye2", "Dunia Robot Cilik", 64, (255, 255, 255), (20, 20, 60), stroke=7)
+            bye = bigtext("bye2", "Dunia Robo Land", 64, (255, 255, 255), (20, 20, 60), stroke=7)
             paste(fr, bye, (VW - bye.width) / 2, 1720)
     return fr
 

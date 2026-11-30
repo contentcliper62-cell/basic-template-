@@ -1,4 +1,4 @@
-# Dunia Robot Cilik - Episode 4: Tiko dan Mesin Pembuat Bola (naskah pemilik channel)
+# Dunia Robo Land - Episode 4: Tiko dan Mesin Pembuat Bola (naskah pemilik channel)
 # Aset baru (mesin.py): ROBO BALL MAKER dan bola warna-warni.
 #   mesin=dict(x, ground, scale, on, mode)   mode: "mati" | "siap" | "produksi" | "permainan"
 #   di dialog: mesin=dict(on=1, mode=.., tekan=0/1/2)  (berubah langsung)
