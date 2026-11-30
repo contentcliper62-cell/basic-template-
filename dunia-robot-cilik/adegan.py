@@ -17,6 +17,7 @@ import audiolib as A
 import motion as M
 import flyer as F
 import alam as AL
+import mesin as MS
 
 W, H, FPS = 1920, 1080, 24
 
@@ -263,6 +264,15 @@ class Scene:
             a = (a * 0.55 + g * 0.45) * np.array([0.42, 0.5, 0.75])
             self.big = Image.fromarray(a.clip(0, 255).astype(np.uint8))
         if sc.get("batu"): self.x0["batu"] = sc["batu"]["x"]
+        self.ms = sc.get("mesin"); self.bsim = None
+        if self.ms:
+            self.x0["mesin"] = self.ms["x"]
+            ms_s = self.ms.get("scale", 0.75); left = self.ms["x"] - MS.MW * ms_s / 2; top = self.ms["ground"] - MS.MH * ms_s
+            self.chute = (left + MS.CHUTE[0] * ms_s, top + MS.CHUTE[1] * ms_s)
+        if sc.get("bola") is not None and self.ms:
+            b0 = sc["bola"]
+            self.bsim = MS.BallSim(lambda tt: self.kf(tt, "bola", "rate", b0.get("rate", 0.0)), self.dur, self.chute,
+                                   pile0=b0.get("tumpuk", 0), seed=sum(map(ord, sc["id"])), area=(60, self.chute[0] - 40))
 
     FLY0 = dict(dx=0.0, dy=0.0, ang=0.0, s=1.0, eng=0.0, wob=0.0, build=1.0, bob=0.0)
 
@@ -302,6 +312,14 @@ class Scene:
             f = l["o"].get(key)
             if not f or field not in f or t < l["start"]: continue
             prev = cur; u = ease((t - l["start"]) / f.get("dur", 1.5)); cur = prev + (f[field] - prev) * u
+        return cur
+
+    def step(self, t, key, field, default):
+        """nilai terakhir (tanpa transisi) dari arahan dialog, mis. mesin=dict(mode="produksi")"""
+        cur = (self.sc.get(key) or {}).get(field, default)
+        for l in self.lines:
+            f = l["o"].get(key)
+            if f and field in f and t >= l["start"] + f.get("at", 0) * l["dur"]: cur = f[field]
         return cur
 
     def terang(self, t):
@@ -402,6 +420,19 @@ class Scene:
                 hg = with_alpha(hg, ha * (0.9 + 0.1 * math.sin(t * 9)))
                 fr.paste(hg, (int(hx - hg.width / 2), int(hy - hg.height / 2)), hg)
         # efek latar
+        if self.ms:
+            on = self.step(t, "mesin", "on", self.ms.get("on", 0)); mode = self.step(t, "mesin", "mode", self.ms.get("mode", "mati"))
+            press = self.step(t, "mesin", "tekan", None); rate = self.kf(t, "bola", "rate", (self.sc.get("bola") or {}).get("rate", 0.0))
+            mi = MS.draw_mesin(t, on, mode, press, shake=2.5 if rate > 3 else (1.0 if on and rate > 0 else 0))
+            mi = scaled(mi, self.ms.get("scale", 0.75) * z); px_, py_ = S(self.ms["x"], self.ms["ground"])
+            fr.paste(mi, (int(px_ - mi.width / 2), int(py_ - mi.height)), mi)
+            if al and al["o"].get("sorot") == "petunjuk":
+                ms_s = self.ms.get("scale", 0.75); qx, qy = S(self.ms["x"] - MS.MW * ms_s / 2 + 589 * ms_s, self.ms["ground"] - MS.MH * ms_s + 450 * ms_s)
+                rr = (70 + 15 * math.sin(t * 8)) * z; d_ = ImageDraw.Draw(fr)
+                d_.ellipse((qx - rr, qy - rr, qx + rr, qy + rr), outline=(255, 230, 60), width=max(3, int(9 * z)))
+        if self.bsim:
+            self._kumpul = self.kf(t, "bola", "kumpul", self.sc["bola"].get("kumpul", 0.0))
+            self.bsim.draw(fr, t, S, z, self._kumpul, back=True)
         m_ = self.terang(t)
         if self.sc.get("sungai") is not None:
             AL.sungai(fr, t, S, z, max(self.sc["sungai"], m_ if self.pulih else 0))
@@ -623,6 +654,21 @@ class Scene:
                         v = (u * 1.2 + j / 5) % 1; g = E.glow_dot(5, (255, 240, 150))
                         px, py = S(x + 150 + 500 * v, FLOOR - CH * 0.95 - 220 * v)
                         over.append((with_alpha(g, 1 - v), px - g.width / 2, py - g.height / 2))
+                if act == "tekan" and u < end + 0.8:
+                    a_ = ease(u / 0.5) * (1 - ease((u - end) / 0.8)); x += 170 * a_; ang -= 8 * a_
+                    if 0.4 < u < 0.9:
+                        g = E.glow_dot(10, (255, 255, 200)); qx, qy = S(x + CH * 0.42, FLOOR - CH * 0.55)
+                        over.append((g, qx - g.width / 2, qy - g.height / 2))
+                if act == "panik" and u < end + 0.6:
+                    x += 230 * math.sin(u * 4.5); feet -= abs(math.sin(u * 13)) * 30; ang += 9 * math.sin(u * 9)
+                    for j in range(3):
+                        v = (u * 1.6 + j / 3) % 1; g = E.glow_dot(5, (140, 200, 255)); qx, qy = S(x - 80 + j * 80, FLOOR - CH * 1.02 + 60 * v)
+                        over.append((with_alpha(g, 1 - v), qx - g.width / 2, qy - g.height / 2))
+                if act == "pilah" and u < end + 0.6:
+                    feet -= max(0, math.sin(u * 7)) * 35; ang += 5 * math.sin(u * 7)
+                    bi = MS.ball(((255, 70, 70), (255, 205, 40), (60, 150, 255))[int(u * 1.2) % 3], max(4, int(34 * z)))
+                    qx, qy = S(x, FLOOR - CH * 1.08 - max(0, math.sin(u * 7)) * 35)
+                    over.append((bi, qx - bi.width / 2, qy - bi.height / 2))
                 if act == "lompat" and u < end + 0.6:
                     v = u - k * 0.06
                     j = math.sin(min(1, max(0, v) / 0.6) * math.pi) if 0 <= v < 0.6 else 0
@@ -676,6 +722,18 @@ class Scene:
                         for j in range(5):
                             g = E.glow_dot(5, (255, 240, 150)); a2 = t * 3 + j * 1.25
                             over.append((g, hx + 90 * z * math.cos(a2) - 15, hy + 50 * z * math.sin(a2) - 15))
+        if self.bsim:
+            self.bsim.draw(fr, t, S, z, self._kumpul, back=False)
+            if self.sc.get("keranjang") and al and (al["o"].get("bola") or {}).get("kumpul") is not None:
+                for j in range(5):  # bola melayang masuk keranjang
+                    v = (t * 0.9 + j / 5) % 1; kx = self.sc["keranjang"][j % 3]; sx0 = 250 + j * 170
+                    bx = sx0 + (kx - sx0) * v; by = 1000 - 260 * math.sin(v * math.pi) - 60 * v
+                    bi = MS.ball(((255, 70, 70), (255, 205, 40), (60, 150, 255))[j % 3], max(4, int(22 * z))); qx, qy = S(bx, by)
+                    fr.paste(bi, (int(qx - bi.width / 2), int(qy - bi.height / 2)), bi)
+        if self.sc.get("keranjang"):
+            isi = self.kf(t, "bola", "kumpul", (self.sc.get("bola") or {}).get("kumpul", 0.0))
+            for j, (kx, kc) in enumerate(zip(self.sc["keranjang"], ((255, 70, 70), (255, 205, 40), (60, 150, 255)))):
+                MS.keranjang(fr, S, z, kx, 1010, kc, isi)
         if self.sc.get("partikel") == "jejak":
             for j in range(40):
                 v = ((j / 40) + t * 0.12) % 1
@@ -716,6 +774,9 @@ class Scene:
         for l in self.lines:
             if self.ui and l["lid"] in FIRST:
                 M.lower_third(fr, E.SPK[l["sp"]], t - l["start"] + 0.1)
+        if al and al["o"].get("petunjuk"):
+            pt = MS.petunjuk(); u_ = ease_back((t - al["start"]) / 0.5)
+            pt = scaled(pt, 0.85 * max(0.05, u_)); fr.paste(pt, (60, 50), pt)
         # kartu pesan dan logo penutup
         if al and al["o"].get("card"):
             key = ("card", al["lid"])
@@ -750,10 +811,15 @@ class Scene:
 
 
 # ------------------------------------------------------------------ audio
-def scene_audio(sc, lines, dur, path):
+def scene_audio(sc, lines, dur, path, scene=None):
     n = int(dur * A.SR); voice = np.zeros(n); sfx = np.zeros(n); duck = np.zeros(n)
     if sc.get("intro_sfx"): A.add(sfx, A.SFX[sc["intro_sfx"]], 0.3)
     if sc.get("ambient"): A.add(sfx, A.ambient(sc["ambient"], dur), 0)
+    if scene is not None and scene.bsim:
+        last = -1; rnd_ = random.Random(5)
+        for tt in scene.bsim.spawn_times():
+            if tt - last < 0.07: continue
+            A.add(sfx, (0.25 + 0.15 * rnd_.random()) * A.tone(rnd_.uniform(700, 1300), 0.09, 30, (1, .4)), tt); last = tt
     A.add(sfx, 0.7 * A.SFX["whoosh"], 0.0); A.add(sfx, 0.7 * A.SFX["whoosh"], dur - 0.75)
     for l in lines:
         with wave.open(os.path.join(WORK, "voice", l["lid"] + ".wav")) as w:
@@ -777,7 +843,7 @@ def scene_audio(sc, lines, dur, path):
 
 def render(sc):
     s = Scene(sc); os.makedirs(OUT, exist_ok=True)
-    wavp = os.path.join(WORK, sc["id"] + ".wav"); scene_audio(sc, s.lines, s.dur, wavp)
+    wavp = os.path.join(WORK, sc["id"] + ".wav"); scene_audio(sc, s.lines, s.dur, wavp, scene=s)
     out = os.path.join(OUT, sc["id"] + ".mp4")
     p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
                           "-i", wavp, "-c:v", "libx264", "-preset", "medium", "-crf", "19", "-pix_fmt", "yuv420p",
@@ -806,7 +872,7 @@ def render_parallel(sc, procs=4):
     with Pool(procs) as pool: parts = pool.map(render_chunk, jobs)
     lst = os.path.join(d, sc["id"] + ".txt")
     open(lst, "w").write("".join(f"file '{p}'\n" for p in parts))
-    wavp = os.path.join(WORK, sc["id"] + ".wav"); scene_audio(sc, s.lines, s.dur, wavp)
+    wavp = os.path.join(WORK, sc["id"] + ".wav"); scene_audio(sc, s.lines, s.dur, wavp, scene=s)
     out = os.path.join(OUT, sc["id"] + ".mp4")
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-i", wavp, "-c:v", "copy",
                     "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", out], check=True)

@@ -173,3 +173,24 @@ def ambient(kind, dur):
         fade = np.minimum(1, np.arange(n) / SR) * np.minimum(1, (n - np.arange(n)) / SR)
         return 0.05 * x * mod * fade
     return _amb_old3(kind, dur)
+
+
+# ---- Episode 4 (mesin pembuat bola)
+SFX["klik"] = 0.5 * tone(2400, 0.05, 60, (1, .5)) + np.pad(0.3 * tone(1200, 0.04, 70, (1,)), (int(0.02 * SR), 0))[:int(0.05 * SR)]
+SFX["wuung"] = np.concatenate([sweep(90, 420, 1.0, 0.35, 0.03), 0.6 * chime([76, 79, 84], 0.08, 0.3)])
+SFX["popbanyak"] = np.zeros(int(1.6 * SR))
+for _k in range(9):
+    add(SFX["popbanyak"], 0.3 * tone(rng.uniform(700, 1400), 0.09, 30, (1, .4)), _k * 0.16)
+SFX["stop"] = np.concatenate([sweep(500, 60, 1.3, 0.35, 0.02), np.zeros(int(0.2 * SR)), 0.25 * tone(1000, 0.35, 4, (1,))])
+SFX["mulai"] = chime([72, 76, 79, 84], 0.1, 0.3)
+_amb_old4 = ambient
+
+
+def ambient(kind, dur):
+    if kind == "taman":  # taman ramai: burung + suara bermain yang lembut
+        n = int(dur * SR); out = _amb_old4("hutan", dur) * 0.7
+        r = np.random.default_rng(8); t0 = 0.4
+        while t0 < dur - 0.5:  # tawa/teriakan kecil robot anak (nada naik turun)
+            f = r.uniform(500, 900); add(out, 0.05 * sweep(f, f * r.uniform(1.2, 1.8), r.uniform(0.15, 0.3), 1.0), t0); t0 += r.uniform(0.5, 1.4)
+        return out
+    return _amb_old4(kind, dur)
