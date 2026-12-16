@@ -1,6 +1,0 @@
-# Untuk membuat video (make_short.py) dan transkrip (transcribe.py).
-# Juga perlu ffmpeg terpasang di sistem.
-numpy
-pillow
-piper-tts        # suara gratis (cadangan kalau tidak ada narasi ElevenLabs)
-faster-whisper   # transkrip + subtitle dengan timestamp per kata
