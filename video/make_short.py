@@ -171,6 +171,23 @@ def tts(text, path):
         assert w.getframerate() == SR, w.getframerate()
     return a
 
+
+# ElevenLabs narration (one file, cut per line using its word timestamps)
+EL_WAV = os.path.join(D, "el_audio", "narasi_v1.wav")
+EL_CUTS = [0.0, 3.36, 5.78, 8.36, 12.325, 13.70, 15.32, 19.30, 21.125, 22.52, 26.565, 28.98, None]
+def el_slices():
+    if not os.path.exists(EL_WAV): return None
+    with wave.open(EL_WAV) as w:
+        assert w.getframerate() == SR
+        a = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32) / 32768
+    out = []
+    for i in range(12):
+        s0 = int(EL_CUTS[i] * SR); s1 = len(a) if EL_CUTS[i+1] is None else int(EL_CUTS[i+1] * SR)
+        seg = a[s0:s1].copy(); f = min(len(seg)//4, int(0.012*SR))
+        seg[:f] *= np.linspace(0, 1, f); seg[-f:] *= np.linspace(1, 0, f)
+        out.append(seg)
+    return out
+
 def boom(n):
     t = np.arange(n) / SR
     return (np.sin(2*np.pi*(45 + 60*np.exp(-t*8))*t) * np.exp(-t*2.2) * 0.9).astype(np.float32)
@@ -188,9 +205,10 @@ def lowpass(x, a):
 
 def main():
     voice, durs, stings = [], [], []
+    EL = el_slices()
     for i, (spoken, cap, scene, pause, sting) in enumerate(SEG):
-        a = tts(spoken, os.path.join(OUT, f"v{i}.wav"))
-        lead = 0.15
+        a = EL[i] if EL else tts(spoken, os.path.join(OUT, f"v{i}.wav"))
+        lead = 0.05 if EL else 0.15
         seg = np.concatenate([np.zeros(int(lead*SR), np.float32), a, np.zeros(int(pause*SR), np.float32)])
         # snap to whole frames so audio and video stay in sync
         n = int(round(len(seg) / SR * FPS)) * SR // FPS
@@ -229,11 +247,11 @@ def main():
               f"[1:v]format=rgba,fade=t=in:st=0:d=0.18:alpha=1[cp];[bg][cp]overlay=0:0,format=yuv420p[v]")
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-loop", "1", "-t", f"{frames/FPS:.4f}", "-i", bgs[scene],
                         "-loop", "1", "-t", f"{frames/FPS:.4f}", "-i", cp, "-filter_complex", vf, "-map", "[v]",
-                        "-frames:v", str(frames), "-r", str(FPS), "-c:v", "libx264", "-preset", "medium", "-crf", "20", clip], check=True)
+                        "-frames:v", str(frames), "-r", str(FPS), "-c:v", "libx264", "-preset", "veryfast", "-b:v", "9M", "-maxrate", "12M", "-bufsize", "18M", clip], check=True)
         clips.append(clip)
     lst = os.path.join(OUT, "list.txt")
     open(lst, "w").write("".join(f"file '{c}'\n" for c in clips))
-    final = os.path.join(D, "KKM_Shorts_01_Jangan_Jawab.mp4")
+    final = os.path.join(D, "KKM_Shorts_01_Jangan_Jawab_ElevenLabs.mp4")
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", lst, "-i", os.path.join(OUT, "mix.wav"),
                     "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-shortest",
                     "-movflags", "+faststart", final], check=True)
